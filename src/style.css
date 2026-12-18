@@ -337,3 +337,19 @@ time [data-age]{white-space:nowrap}
  .hero[data-preview] .scene{width:100%;left:0;object-position:44% 15%}
  .hero[data-preview]::before{background:linear-gradient(0deg,#081729f5,transparent 48%)}
 }
+
+.flight-day,.flight-result{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:15px 22px;border-top:1px solid var(--line)}
+.flight-day small,.flight-result small{display:block;margin-top:3px}
+.flight-result{padding-block:12px;background:#0e1926}
+.flight-result span:first-child{flex:1}
+.flight-result time{font-size:.84rem;color:var(--soft)}
+.flight-result>b{min-width:70px;text-align:right;color:var(--accent)}
+.flight-link{padding:7px 14px;color:var(--accent);font-size:.89rem;font-weight:600;border:1px solid #315263;background:#142d3b;border-radius:18px}
+.flight-link:hover{background:#214655;color:white}
+@media(max-width:540px){
+ nav a svg{display:none}
+ nav a{font-size:clamp(.74rem,3.5vw,.87rem);padding-inline:1px}
+ .flight-day,.flight-result{padding:13px}
+ .flight-link{font-size:.82rem;padding:6px 12px}
+ .flight-result span:nth-child(2){flex-basis:100%;order:3}
+}

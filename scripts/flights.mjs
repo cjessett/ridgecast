@@ -1,0 +1,73 @@
+import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs'
+import {setTimeout as delay} from 'node:timers/promises'
+import {pathToFileURL} from 'node:url'
+
+export function flightURL(date,start,key){
+ const year=+date.slice(0,4)+(date.slice(5,7)>='10'?1:0)
+ return 'https://www.xcontest.org/api/data/?flights/world/'+year+'=&lng=en&key='+encodeURIComponent(key)+
+  '&list[start]='+start+'&list[num]=500&list[sort]=sum_points&list[dir]=down&filter[date]='+date+'&filter[country]=US&filter[catg]=FAI3'
+}
+export function normalizeFlight(item){
+ if(item.league?.flight?.isPublic===false||item.league?.flight?.isActive===false)return null
+ const launch=String(item.takeoff?.name||'').trim()
+ const sites={'ej bowl':'EJ Bowl','skyport':'Skyport','vor':'VOR','nuthouse':'Nuthouse','pine mountain':'Pine Mountain','pine mountain south':'Pine Mountain'}
+ const name=sites[launch.toLowerCase()]
+ if(!name||item.takeoff?.countryIso!=='US')return null
+ const link=item.league?.flight?.link
+ if(!/^https:\/\/www\.xcontest\.org\/(?:\d{4}\/)?world\/en\/flights\/detail:[^\s]+$/.test(link))return null
+ const km=item.league?.route?.distance
+ return {launch:name,pilot:item.pilot?.name||item.pilot?.username||'Pilot',at:item.pointStart?.time||null,
+   km:Number.isFinite(km)?km:null,glider:item.glider?.name||item.glider?.nameCompact||'',link}
+}
+export async function dayFlights(date,read){
+ const rows=new Map()
+ for(let start=0;start<5000;){
+  const data=await read(date,start)
+  if(data.error||!Array.isArray(data.items)||!Number.isInteger(data.list?.numberItems)||data.list.numberItems<0)throw Error('Unavailable')
+  for(const item of data.items){
+   const f=normalizeFlight(item)
+   if(f)rows.set(f.link,f)
+  }
+  start+=data.items.length
+  if(start>=data.list.numberItems)return [...rows.values()].sort((a,b)=>b.km-a.km)
+  if(!data.items.length)break
+ }
+ throw Error('Incomplete day')
+}
+async function update(){
+ const cache='.flights/week.json'
+ const key=process.env.XCONTEST_KEY
+ const previous=key&&existsSync(cache)?JSON.parse(readFileSync(cache,'utf8')):{}
+ const dateKey=d=>d.toLocaleDateString('sv-SE',{timeZone:'America/Los_Angeles'})
+ const noon=Date.parse(dateKey(new Date())+'T12:00:00Z')
+ const days=Array.from({length:7},(_,i)=>dateKey(new Date(noon-i*86400000)))
+ const out={days:{},status:key?'ready':'links',retryAfter:previous.retryAfter||0}
+ for(const date of days)if(previous.days?.[date])out.days[date]=previous.days[date]
+ if(key&&Date.now()>=out.retryAfter){
+  for(const [i,date] of days.entries()){
+   if(Date.now()-(out.days[date]?.checked||0)<(i<2?3:24)*3600000)continue
+   try{
+    const flights=await dayFlights(date,async(d,start)=>{
+     await delay(1200)
+     const res=await fetch(flightURL(d,start,key),{redirect:'error',signal:AbortSignal.timeout(16000)})
+     if(!res.ok)throw Error('HTTP '+res.status)
+     return res.json()
+    })
+    out.days[date]={flights,checked:Date.now()}
+    console.log('Flights',date,flights.length)
+   }catch{
+    console.warn('XContest unavailable. Retaining previous results and stopping requests.')
+    out.retryAfter=Date.now()+12*3600000
+    break
+   }
+  }
+ }
+ if(out.retryAfter>Date.now())out.status='unavailable'
+ if(key&&JSON.stringify(previous)!==JSON.stringify(out)){
+  mkdirSync('.flights',{recursive:true})
+  writeFileSync(cache,JSON.stringify(out))
+  if(process.env.GITHUB_OUTPUT)writeFileSync(process.env.GITHUB_OUTPUT,'changed=true\n',{flag:'a'})
+ }
+ writeFileSync('public/data/flights.json',JSON.stringify(out))
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await update()

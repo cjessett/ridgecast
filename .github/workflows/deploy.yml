@@ -24,6 +24,23 @@ jobs:
       - name: Collect live observations and build static site
         if: github.event_name != 'pull_request'
         run: node scripts/pages.mjs
+      - uses: actions/cache/restore@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: .flights
+          key: flights-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: flights-v1-
+      - name: Prepare seven days of flights
+        id: flights
+        if: github.ref == 'refs/heads/main'
+        env:
+          XCONTEST_KEY: ${{ secrets.XCONTEST_KEY }}
+        run: node scripts/flights.mjs
+      - uses: actions/cache/save@v4
+        if: steps.flights.outputs.changed == 'true'
+        with:
+          path: .flights
+          key: flights-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

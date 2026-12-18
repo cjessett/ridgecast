@@ -1,6 +1,7 @@
 const $=selector=>document.querySelector(selector)
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const paths={
+ flights:'M2 10Q12 0 22 10L19 12Q12 7 5 12ZM5 12l7 6 7-6M12 18v3',
  pin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  down:'m6 9 6 6 6-6',refresh:'M21 10A9 9 0 0 0 5 6L3 9m0-6v6h6M3 14a9 9 0 0 0 16 4l2-3m0 6v-6h-6',
  mountain:'M2 19 10 4l5 9 3-5 5 11ZM7 10l3 2 3-2',
@@ -32,7 +33,7 @@ if(Number.isInteger(previewHeight)&&previewHeight>=220&&previewHeight<=900){
  hero.dataset.preview=previewHeight>420?'full':'panorama'
  hero.style.setProperty('--preview-height',previewHeight+'px')
 }
-const tabs=['Overview','Hourly','Live','Forecast']
+const tabs=['Overview','Hourly','Live','Forecast','Flights']
 let tab,day=0,hour=12,unit=localStorage.getItem('windUnit')==='kt'?'kt':'mph',revision=0,map,markers=[],timer
 const dateKey=(d=new Date())=>d.toLocaleDateString('sv-SE',{timeZone:zone})
 const localTime=(d=new Date())=>d.toLocaleTimeString('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit'})
@@ -393,13 +394,51 @@ async function live(rev){
  }
  sync()
 }
+const launchCodes={'EJ Bowl':'MzA3MA.i-Dv49EdvLvP',Skyport:'MjAxMw.NLNIO60jT8y_',VOR:'NTM3Ng.MUwwVm8qOWcG',Nuthouse:'Mzk3NA.nyJCEVt1_2_F'}
+const localLaunches={sb:['EJ Bowl','Skyport','VOR'],ojai:['Nuthouse'],pine:['Pine Mountain']}
+let launchFilter='All',flightRange='week',flightDate=dateKey(),flightData
+function sourceDay(date,name){
+ const season=+date.slice(0,4)+(date.slice(5,7)>='10'?1:0)
+ const current=+dateKey().slice(0,4)+(dateKey().slice(5,7)>='10'?1:0)
+ const root='https://www.xcontest.org/'+(season===current?'':season+'/')+'world/en/'
+ return launchCodes[name]?root+'hotspots?detail#filter[date]='+date+'@filter[catg]=FAI3@filter[site]='+launchCodes[name]:
+  root+'flights/daily-score-pg/#filter[date]='+date+'@filter[country]=US'
+}
+function showFlights(){
+ const all=localLaunches[key],sites=launchFilter==='All'?all:[launchFilter]
+ const start=Date.parse(dateKey()+'T12:00Z')
+ const dates=Array.from({length:7},(_,i)=>dateKey(new Date(start-i*86400000)))
+ if(!dates.includes(flightDate))flightDate=dates[0]
+ const visible=flightRange==='week'?dates:[flightDate]
+ const controls='<div class="switch" role="group" aria-label="Flight period">'+[['week','Last 7 days'],['day','Daily']].map(([id,label])=>'<button data-period="'+id+'" aria-pressed="'+(flightRange===id)+'">'+label+'</button>').join('')+'</div>'
+ const selector=all.length>1?'<select id="launchFilter" class="pill" aria-label="Launch">'+['All',...all].map(l=>'<option value="'+l+'" '+(launchFilter===l?'selected':'')+'>'+(l==='All'?'All launches':l)+'</option>').join('')+'</select>':''
+ const days=flightRange==='day'?'<div class="days">'+dates.map((d,i)=>'<button data-flightday="'+d+'" class="'+(flightDate===d?'active':'')+'">'+(i?displayDate(d):'Today')+'</button>').join('')+'</div>':''
+ const note=flightData.status==='links'?'Open a launch to see that day’s flights on XContest.':flightData.status==='unavailable'?'XContest refresh unavailable. Saved flights show their last check time.':'Public XContest paragliding flights · Distances in miles'
+ const rows=visible.map(date=>{
+  const dayData=flightData.days[date]
+  const records=dayData?.flights.filter(f=>sites.includes(f.launch))
+  const links=sites.map(l=>external(sourceDay(date,l),launchCodes[l]?l:'US daily scores','flight-link')).join('')
+  const count=records?'<small>'+records.length+' flight'+(records.length===1?'':'s')+' · Checked '+dated(dayData.checked,true)+'</small>':''
+  const detail=records?.map(f=>'<a class="flight-result" href="'+esc(f.link)+'" target="_blank" rel="noopener"><span><b>'+esc(f.pilot)+'</b><small>'+esc(f.launch)+' · '+esc(f.glider)+'</small></span><span>'+dated(f.at,true)+'</span><b>'+(valid(f.km)?(f.km*.621371).toFixed(1)+' mi':'—')+'</b></a>').join('')||''
+  return '<div class="flight-day"><div><strong>'+(date===dates[0]?'Today · ':date===dates[1]?'Yesterday · ':'')+displayDate(date,true)+'</strong>'+count+'</div><div class="group">'+links+'</div></div>'+detail
+ }).join('')
+ $('#view').innerHTML='<section class="panel">'+titlebar('flights','Recent flights','<div>'+selector+controls+'</div>')+days+'<div class="hint">'+note+(key==='pine'?' Pine Mountain is filtered by launch name. The link opens US scores.':'')+'</div>'+rows+'</section>'
+ stamp()
+}
+async function flights(rev){
+ $('#view').innerHTML=waitPanel('flightResults',titlebar('flights','Recent flights'))
+ const data=staticSite?await json('./data/flights.json?v='+Math.floor(Date.now()/300000)).catch(()=>null):null
+ if(rev!==revision)return
+ flightData=data||{days:{},status:'links'}
+ showFlights()
+}
 function render(){
  const rev=++revision
  clearTimeout(timer)
  if(map){map.remove();map=null;markers=[]}
  camMarkers=[];camData=[];windData=[]
  tab=location.hash.slice(1).toLowerCase()
- if(!['hourly','live','forecast'].includes(tab))tab=tab==='models'?'forecast':'overview'
+ if(!['hourly','live','forecast','flights'].includes(tab))tab=tab==='models'?'forecast':'overview'
  $('nav').innerHTML=tabs.map(n=>`<a href="#${n.toLowerCase()}" ${tab===n.toLowerCase()?'class="active" aria-current="page"':''}>${icon(n.toLowerCase())}${n}</a>`).join('')
  $('#choices').innerHTML=Object.entries(SITES).map(([id,s])=>`<a href="?site=${id}${previewHeight>=220&&previewHeight<=900?'&amp;header='+previewHeight:''}#${tab}" class="${key===id?'active':''}">${s.name}<small>${s.peak} · ${ft(s.feet)}</small></a>`).join('')
  $('#units').textContent=unit
@@ -407,6 +446,7 @@ function render(){
  $('#refresh').classList.add('busy')
  if(tab==='live')live(rev)
  else if(tab==='forecast')models(rev)
+ else if(tab==='flights')flights(rev)
  else overview(rev)
 }
 document.title=site.name+' · Ridgecast'
@@ -433,6 +473,8 @@ document.addEventListener('click',e=>{
    if(selected)panel.scrollTop=0
   })
  }
+ if(b.dataset.period){flightRange=b.dataset.period;showFlights()}
+ if(b.dataset.flightday){flightDate=b.dataset.flightday;showFlights();$('.days .active')?.scrollIntoView({block:'nearest',inline:'nearest'})}
  if(b.dataset.step)slide(b)
  if(b.dataset.hours){allHours=b.dataset.hours==='all';render()}
  if(b.dataset.model){
@@ -457,6 +499,7 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){menu(false);$('#sites').focus()}})
 document.addEventListener('change',e=>{
+ if(e.target.id==='launchFilter'){launchFilter=e.target.value;showFlights()}
  if(e.target.id==='camSelect')cameraPanel(e.target.value)
  if(e.target.id==='showWind')$('#map')?.classList.toggle('hidewind',!e.target.checked)
  if(e.target.id==='showCams')$('#map')?.classList.toggle('hidecams',!e.target.checked)
