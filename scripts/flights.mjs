@@ -1,3 +1,4 @@
+import {history} from './history.mjs'
 import {launchCodes} from '../src/weather.js'
 import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -42,6 +43,14 @@ export async function dayFlights(date,read){
 async function update(){
  const cache='.flights/week.json'
  const key=process.env.XCONTEST_KEY
+ const request=async url=>{
+   await delay(1200)
+   const res=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(16000)})
+   if(!res.ok)throw Error('HTTP '+res.status)
+   return res.json()
+ }
+ const readDay=date=>dayFlights(date,(d,start)=>request(flightURL(d,start,key)))
+ const readSeason=(year,id,start)=>request(flightURL(year+'-01-01',start,key).replace('filter[date]='+year+'-01-01','filter[site]='+id))
  const previous=key&&existsSync(cache)?JSON.parse(readFileSync(cache,'utf8')):{}
  const dateKey=d=>d.toLocaleDateString('sv-SE',{timeZone:'America/Los_Angeles'})
  const noon=Date.parse(dateKey(new Date())+'T12:00:00Z')
@@ -52,12 +61,7 @@ async function update(){
   out.retryAfter=0
   for(const date of days){
    try{
-    const flights=await dayFlights(date,async(d,start)=>{
-     await delay(1200)
-     const res=await fetch(flightURL(d,start,key),{redirect:'error',signal:AbortSignal.timeout(16000)})
-     if(!res.ok)throw Error('HTTP '+res.status)
-     return res.json()
-    })
+    const flights=await readDay(date)
     out.days[date]={version:2,flights,checked:Date.now()}
     console.log('Flights',date,flights.length)
    }catch(error){
@@ -72,6 +76,11 @@ async function update(){
   }
  }
  if(out.retryAfter>Date.now())out.status='unavailable'
+ if(key){
+  mkdirSync('.flights',{recursive:true})
+  try{await history(out,previous,readDay,readSeason,normalizeFlight)}
+  catch{console.warn('History unavailable, preserving weekly data')}
+ }
  if(key&&JSON.stringify(previous)!==JSON.stringify(out)){
   mkdirSync('.flights',{recursive:true})
   writeFileSync(cache,JSON.stringify(out))
