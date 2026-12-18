@@ -554,7 +554,6 @@ async function paintHeat(){
  const ranked=[]
  let html=['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=>'<small>'+d+'</small>').join('')
  html+='<span></span>'.repeat(new Date(start+'T12:00Z').getUTCDay())
- let missing=0
  for(let date=start;date<end;date=shiftFlightDate(date,1)){
   const data=flightData.days[date]||archive[date]
   const flights=data?.flights.filter(f=>launchFilter==='All'||f.launch===launchFilter)||[]
@@ -564,18 +563,15 @@ async function paintHeat(){
   const score=valid(value)?(heatMetric==='count'?value:value.toFixed(1))+' '+unit:'No score'
   const count=n+' flight'+(n===1?'':'s')
   const tip=label+' · '+(!data?'No data':!n||heatMetric==='count'?count:score+' · '+count)
-  if(!data&&date<=today)missing++
   if(n&&valid(value))ranked.push({date,label,score,value,count,level})
   html+=date>today?'<span class="heat-tile future"></span>':'<button class="heat-tile '+level+'" data-heat-day="'+date+'" title="'+tip+'" aria-label="'+tip+'"></button>'
  }
  grid.innerHTML=html
  ranked.sort((a,b)=>b.value-a.value||b.date.localeCompare(a.date))
- const scale=['0+',...cuts.map(x=>x+'+')]
- if(heatMetric==='count')scale[0]='1+'
- const legend=scale.map((v,i)=>'<span><i class="heat-tile c'+i+'"></i>'+v+'</span>').join('')
+ const legend=['empty','c0','c1','c2','c3','c4'].map(level=>'<i aria-hidden="true" class="heat-tile '+level+'"></i>').join('')
  const best=ranked.slice(0,3).map(d=>'<button data-heat-day="'+d.date+'"><i class="heat-tile '+d.level+'"></i><strong>'+d.label+'</strong><small>'+(heatMetric==='count'?'':d.count)+'</small><b>'+d.score+'</b></button>').join('')
  const help=heatMetric==='p90'?'90th percentile of flight points. A single flight sets the score on a one-flight day.':'Select a square to see that day’s flights.'
- detail.innerHTML='<div class="heat-scale"><span><i class="heat-tile empty"></i>No flights</span>'+legend+' '+unit+(missing?'<span><i class="heat-tile unknown"></i>No data</span>':'')+'</div>'+
+ detail.innerHTML='<div class="heat-scale">Less'+legend+'More</div>'+
   '<small>'+help+'</small><div class="heat-best">'+(failed?'<small>Archive unavailable. Refresh to retry.</small>':'')+(best?'<h3>Top days</h3>'+best:'<small>No matching scores this month.</small>')+'</div>'
 }
 async function openHeatDay(date){
@@ -610,7 +606,7 @@ function showFlights(expanded=null){
   const open=expanded?expanded.has(date):date===newest
   return '<details class="flight-group" data-date="'+date+'"'+(open?' open':'')+'><summary class="flight-day">'+heading+icon('down',18)+'</summary>'+detail+'</details>'
  }).join('')
- $('#view').innerHTML='<section class="panel">'+titlebar('flights',flightsHeading,'<div>'+selector+controls+'</div>')+days+'<div class="hint">'+note+'</div>'+rows+'</section>'+(flightRange==='week'?historyPanel():'')+heatPanel()
+ $('#view').innerHTML='<section class="panel">'+titlebar('flights',flightsHeading,'<div>'+selector+controls+'</div>')+days+'<div class="hint">'+note+'</div>'+rows+'</section>'+heatPanel()+(flightRange==='week'?historyPanel():'')
  paintHeat()
  const checked=Math.max(...Object.values(flightData.days).map(d=>d.checked).filter(valid))
  stamp(valid(checked)?checked:null)
