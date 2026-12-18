@@ -441,6 +441,26 @@ function videoSearch(date){
  const range='after:'+shiftFlightDate(date,-2)+' before:'+shiftFlightDate(date,1)
  return external('https://www.youtube.com/@CaliforniaWeatherWatch/search?query='+encodeURIComponent(range),'Search California Weather Watch ↗','flight-link')
 }
+function sharedFlightDate(date){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<'2006-10-01'||date>dateKey())return ''
+ const noon=Date.parse(date+'T12:00Z')
+ return Number.isFinite(noon)&&dateKey(new Date(noon))===date?date:''
+}
+let sharedDay=location.hash==='#flights'?sharedFlightDate(query.get('date')):''
+async function shareFlightDay(button){
+ const url=new URL(location.pathname,location.origin)
+ if(key!=='sb')url.searchParams.set('site',key)
+ url.searchParams.set('date',button.dataset.shareDay)
+ if(launchFilter!=='All')url.searchParams.set('launch',launchFilter)
+ url.hash='flights'
+ try{
+  await navigator.clipboard.writeText(url.href)
+  button.textContent='Copied!'
+  setTimeout(()=>{button.textContent='Share'},2000)
+ }catch{
+  window.prompt('Copy this flight day link',url.href)
+ }
+}
 function flightDay(date,dayData,dates,archive=false,status='Not synced'){
   const sites=launchFilter==='All'?Object.keys(launchCodes):[launchFilter]
   const records=dayData?.flights.filter(f=>sites.includes(f.launch))
@@ -450,7 +470,7 @@ function flightDay(date,dayData,dates,archive=false,status='Not synced'){
   const dayLabel=(date===dates[0]?'Today · ':date===dates[1]?'Yesterday · ':'')+displayDate(date,true)+(archive?', '+date.slice(0,4):'')
   const heading='<strong>'+dayLabel+'</strong><span class="flight-count">'+count+'</span>'
   const checked=dayData?'<small>Checked '+dated(dayData.checked,true)+'</small>':''
-  const detail='<div class="flight-sources">'+checked+'<div class="group">'+forecast+external(slofd+'#/'+date,'slofd flights ↗','flight-link')+(weatherWatchLink(date)||(archive?videoSearch(date):''))+'</div></div>'+flightResults(records)
+  const detail='<div class="flight-sources">'+checked+'<div class="group"><button type="button" class="flight-link" data-share-day="'+date+'" aria-live="polite" title="Copy link to '+date+'">Share</button>'+forecast+external(slofd+'#/'+date,'slofd flights ↗','flight-link')+(weatherWatchLink(date)||(archive?videoSearch(date):''))+'</div></div>'+flightResults(records)
   return {heading,detail}
 }
 let archiveDate='',archiveRequest=0
@@ -509,9 +529,9 @@ function showFlights(expanded=null){
   return '<details class="flight-group" data-date="'+date+'"'+(open?' open':'')+'><summary class="flight-day">'+heading+icon('down',18)+'</summary>'+detail+'</details>'
  }).join('')
  $('#view').innerHTML='<section class="panel">'+titlebar('flights',flightsHeading,'<div>'+selector+controls+'</div>')+days+'<div class="hint">'+note+'</div>'+rows+'</section>'+(flightRange==='week'?historyPanel():'')
- if(flightRange==='week')selectHistory(archiveDate||shiftFlightDate(dates[0],-7))
  const checked=Math.max(...Object.values(flightData.days).map(d=>d.checked).filter(valid))
  stamp(valid(checked)?checked:null)
+ if(flightRange==='week')return selectHistory(archiveDate||shiftFlightDate(dates[0],-7))
 }
 async function flights(rev,background=false){
  if(!background)$('#view').innerHTML=waitPanel('flightResults',titlebar('flights',flightsHeading))
@@ -536,7 +556,19 @@ async function flights(rev,background=false){
  for(const [day,id] of Object.entries(flightData.archive?.videos||{}))if(!watchDays.has(day)&&/^[\w-]{11}$/.test(id))watchDays.set(day,id)
  const matches=d=>d?.flights.some(f=>launchFilter==='All'||launchFilter===f.launch)
  const newFlightDay=!matches(oldDay)&&matches(flightData.days[dateKey()])
- showFlights(newFlightDay?null:expanded)
+ if(sharedDay){
+  const date=sharedDay
+  sharedDay=''
+  const launch=query.get('launch')
+  if(Object.hasOwn(launchCodes,launch))launchFilter=launch
+  const recent=date>=shiftFlightDate(dateKey(),-6)
+  if(recent)flightDate=date
+  else archiveDate=date
+  flightRange=recent?'day':'week'
+  await showFlights(new Set())
+  if(rev!==revision)return
+  $(recent?'#view .panel':'.history')?.scrollIntoView({block:'start'})
+ }else showFlights(newFlightDay?null:expanded)
  if(staticSite)timer=setTimeout(()=>flights(rev,true),300000)
 }
 function render(){
@@ -585,6 +617,7 @@ document.addEventListener('click',e=>{
    if(selected)panel.scrollTop=0
   })
  }
+ if(b.dataset.shareDay)return shareFlightDay(b)
  if(b.dataset.history)selectHistory(shiftFlightDate(archiveDate,Number(b.dataset.history)))
  if(b.dataset.period){flightRange=b.dataset.period;showFlights()}
  if(b.dataset.flightday){flightDate=b.dataset.flightday;showFlights();$('.days .active')?.scrollIntoView({block:'nearest',inline:'nearest'})}
