@@ -9,10 +9,16 @@ function decode(s){return s.replace(/&(?:amp|gt|lt|apos|quot|#39|#x27);/g,x=>({'
 async function video(){
  const endpoint='https://www.youtube.com/feeds/videos.xml?channel_id=UCxP03_yX4c3bls54jfCz-_w'
  const feed=await requestText(endpoint,10000).catch(()=>requestText(endpoint,5500))
+ const uploads=[]
+ for(const item of feed.split('<entry>').slice(1)){
+  const id=item.match(/<yt:videoId>([a-zA-Z0-9_-]{11})</)?.[1]
+  const posted=item.match(/<published>(.*?)</)?.[1]
+  if(id&&Number.isFinite(Date.parse(posted)))uploads.push({id,posted})
+ }
  const entry=feed.split('<entry>')[1]||''
  const id=entry.match(/<yt:videoId>([a-zA-Z0-9_-]{11})</)?.[1]
  if(!id)throw Error('Feed unavailable')
- return {id,title:decode(entry.match(/<title>(.*?)<\/title>/s)?.[1]||'California Weather Watch'),posted:entry.match(/<published>(.*?)</)?.[1]}
+ return {uploads,id,title:decode(entry.match(/<title>(.*?)<\/title>/s)?.[1]||'California Weather Watch'),posted:entry.match(/<published>(.*?)</)?.[1]}
 }
 async function report(){
  try{

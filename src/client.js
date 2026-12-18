@@ -429,6 +429,13 @@ function flightResults(records){
   <span aria-label="Average speed ${metric(f.avgSpeedKph,' km/h')}">${metric(f.avgSpeedKph,' km/h')}</span>
  </a>`).join('')
 }
+let watchDays=new Map()
+function weatherWatchLink(date){
+ const previous=dateKey(new Date(Date.parse(date+'T12:00Z')-86400000))
+ const id=watchDays.get(date)||watchDays.get(previous)
+ if(!id)return ''
+ return external('https://www.youtube.com/watch?v='+id,'California Weather Watch'+(watchDays.has(date)?'':' (previous day)')+' ↗','flight-link')
+}
 function showFlights(expanded=null){
  const all=Object.keys(launchCodes),sites=launchFilter==='All'?all:[launchFilter]
  const start=Date.parse(dateKey()+'T12:00Z')
@@ -444,12 +451,12 @@ function showFlights(expanded=null){
   const dayData=flightData.days[date]
   const records=dayData?.flights.filter(f=>sites.includes(f.launch))
     .sort((a,b)=>(b.points??-Infinity)-(a.points??-Infinity)||b.km-a.km)
-  const forecast=external('https://getupdraft.app/overview?valid_date='+date+'&view=map','View Updraft forecast for this day ↗','flight-link')
+  const forecast=external('https://getupdraft.app/overview?valid_date='+date+'&view=map','Updraft forecast ↗','flight-link')
   const count=records?records.length+' flight'+(records.length===1?'':'s'):'Not synced'
   const dayLabel=(date===dates[0]?'Today · ':date===dates[1]?'Yesterday · ':'')+displayDate(date,true)
   const heading='<strong>'+dayLabel+'</strong><span class="flight-count">'+count+'</span>'
   const checked=dayData?'<small>Checked '+dated(dayData.checked,true)+'</small>':''
-  const detail='<div class="flight-sources">'+checked+'<div class="group">'+forecast+external(slofd+'#/'+date,'slofd ↗','flight-link')+'</div></div>'+flightResults(records)
+  const detail='<div class="flight-sources">'+checked+'<div class="group">'+forecast+external(slofd+'#/'+date,'slofd flights ↗','flight-link')+weatherWatchLink(date)+'</div></div>'+flightResults(records)
   if(flightRange==='day')return '<div class="flight-day">'+heading+'</div>'+detail
   const open=expanded?expanded.has(date):date===newest
   return '<details class="flight-group" data-date="'+date+'"'+(open?' open':'')+'><summary class="flight-day">'+heading+icon('down',18)+'</summary>'+detail+'</details>'
@@ -460,8 +467,20 @@ function showFlights(expanded=null){
 }
 async function flights(rev,background=false){
  if(!background)$('#view').innerHTML=waitPanel('flightResults',titlebar('flights',flightsHeading))
- const data=staticSite?await json('./data/flights.json?v='+Math.floor(Date.now()/300000)).catch(()=>null):null
+ if(background)memo.delete('/api/video')
+ const [data,videoFeed]=await Promise.all([
+  staticSite?json('./data/flights.json?v='+Math.floor(Date.now()/300000)).catch(()=>null):null,
+  load('video').catch(()=>null)
+ ])
  if(rev!==revision)return
+ if(videoFeed){
+  watchDays=new Map()
+  for(const v of videoFeed.uploads||[videoFeed]){
+   if(!Number.isFinite(Date.parse(v.posted)))continue
+   const day=dateKey(new Date(v.posted))
+   if(!watchDays.has(day))watchDays.set(day,v.id)
+  }
+ }
  const expanded=background?new Set([...document.querySelectorAll('.flight-group[open]')].map(d=>d.dataset.date)):null
  const oldDay=flightData?.days[dateKey()]
  flightData=data||(flightData?{...flightData,status:'unavailable'}:{days:{},status:'links'})
