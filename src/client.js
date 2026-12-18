@@ -401,6 +401,23 @@ function sourceDay(date,name){
  const root='https://www.xcontest.org/'+(season===current?'':season+'/')+'world/en/'
  return root+'hotspots?detail#filter[date]='+date+'@filter[catg]=FAI3@filter[site]='+launchCodes[name]
 }
+function flightType(type){
+ if(!type)return '—'
+ return type.toLowerCase().replace(/[_-]+/g,' ').replace(/\bfai\b/g,'FAI').replace(/^./,c=>c.toUpperCase())
+}
+function flightResults(records){
+ if(!records?.length)return ''
+ const metric=(value,unit='')=>valid(value)?value.toFixed(2)+unit:'—'
+ const head='<div class="flight-grid flight-head" aria-hidden="true"><span>Pilot · Launch · Glider</span><span>Takeoff</span><span>Flight type</span><span>Distance</span><span>Avg speed</span><span>Points</span></div>'
+ return head+records.map(f=>`<a class="flight-grid flight-result" href="${esc(f.link)}" target="_blank" rel="noopener">
+  <span class="flight-pilot"><b>${esc(f.pilot)}</b><small>${esc(f.launch)}${f.glider?' · '+esc(f.glider):''}</small></span>
+  <span class="flight-time">${dated(f.at,true)||'—'}</span>
+  <span class="flight-type">${esc(flightType(f.routeType))}</span>
+  <b aria-label="Distance ${metric(f.km,' km')}">${metric(f.km,' km')}</b>
+  <span aria-label="Average speed ${metric(f.avgSpeedKph,' km/h')}">${metric(f.avgSpeedKph,' km/h')}</span>
+  <span aria-label="Points ${metric(f.points)}">${metric(f.points,' pts')}</span>
+ </a>`).join('')
+}
 function showFlights(){
  const all=Object.keys(launchCodes),sites=launchFilter==='All'?all:[launchFilter]
  const start=Date.parse(dateKey()+'T12:00Z')
@@ -410,13 +427,13 @@ function showFlights(){
  const controls='<div class="switch" role="group" aria-label="Flight period">'+[['week','Last 7 days'],['day','Daily']].map(([id,label])=>'<button data-period="'+id+'" aria-pressed="'+(flightRange===id)+'">'+label+'</button>').join('')+'</div>'
  const selector=all.length>1?'<select id="launchFilter" class="pill" aria-label="Launch">'+['All',...all].map(l=>'<option value="'+l+'" '+(launchFilter===l?'selected':'')+'>'+(l==='All'?'All launches':l)+'</option>').join('')+'</select>':''
  const days=flightRange==='day'?'<div class="days">'+dates.map((d,i)=>'<button data-flightday="'+d+'" class="'+(flightDate===d?'active':'')+'">'+(i?displayDate(d):'Today')+'</button>').join('')+'</div>':''
- const note=flightData.status==='links'?'Open a launch to see that day’s flights on XContest.':flightData.status==='unavailable'?'XContest refresh unavailable. Saved flights show their last check time.':'Public XContest paragliding flights · Distances in miles'
+ const note=flightData.status==='links'?'Open a launch to see that day’s flights on XContest.':flightData.status==='unavailable'?'XContest refresh unavailable. Saved flights show their last check time.':'Public XContest paragliding flights · Sorted by distance within each day'
  const rows=visible.map(date=>{
   const dayData=flightData.days[date]
   const records=dayData?.flights.filter(f=>sites.includes(f.launch))
   const links=sites.map(l=>external(sourceDay(date,l),l,'flight-link')).join('')
   const count=records?'<small>'+records.length+' flight'+(records.length===1?'':'s')+' · Checked '+dated(dayData.checked,true)+'</small>':''
-  const detail=records?.map(f=>'<a class="flight-result" href="'+esc(f.link)+'" target="_blank" rel="noopener"><span><b>'+esc(f.pilot)+'</b><small>'+esc(f.launch)+(f.glider?' · '+esc(f.glider):'')+'</small></span><span>'+dated(f.at,true)+'</span><b>'+(valid(f.km)?(f.km*.621371).toFixed(1)+' mi':'—')+'</b></a>').join('')||''
+  const detail=flightResults(records)
   return '<div class="flight-day"><div><strong>'+(date===dates[0]?'Today · ':date===dates[1]?'Yesterday · ':'')+displayDate(date,true)+'</strong>'+count+'</div><div class="group">'+links+'</div></div>'+detail
  }).join('')
  $('#view').innerHTML='<section class="panel">'+titlebar('flights','Recent flights','<div>'+selector+controls+'</div>')+days+'<div class="hint">'+note+'</div>'+rows+'</section>'

@@ -25,3 +25,11 @@ test('each hotspot ID resolves to the requested name and takes precedence over a
  row.takeoff={countryIso:'US',name:'VOR',link:'https://www.xcontest.org/world/en/hotspots?detail#filter[site]=other'}
  assert.equal(normalizeFlight(row),null)
 })
+test('preserve original XContest scoring fields, including zero and missing values',()=>{
+ const row={takeoff:{name:'EJ Bowl',countryIso:'US'},league:{flight:{link:'https://www.xcontest.org/world/en/flights/detail:test/16.12.2026/19:00'},route:{distance:90.664,avgSpeed:25.0242,points:108.8,type:'FREE_TRIANGLE'}}}
+ const f=normalizeFlight(row)
+ assert.deepEqual([f.km,f.avgSpeedKph,f.points,f.routeType],[90.664,25.0242,108.8,'FREE_TRIANGLE'])
+ row.league.route={points:0,type:'FREE_FLIGHT'}
+ const other=normalizeFlight(row)
+ assert.deepEqual([other.km,other.avgSpeedKph,other.points,other.routeType],[null,null,0,'FREE_FLIGHT'])
+})

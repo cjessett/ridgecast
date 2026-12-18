@@ -16,9 +16,12 @@ export function normalizeFlight(item){
  if(!name||item.takeoff?.countryIso!=='US')return null
  const link=item.league?.flight?.link
  if(!/^https:\/\/www\.xcontest\.org\/(?:\d{4}\/)?world\/en\/flights\/detail:[^\s]+$/.test(link))return null
- const km=item.league?.route?.distance
+ const route=item.league?.route||{}
+ const number=value=>Number.isFinite(value)?value:null
  return {launch:name,pilot:item.pilot?.name||item.pilot?.username||'Pilot',at:item.pointStart?.time||null,
-   km:Number.isFinite(km)?km:null,glider:item.glider?.name||item.glider?.nameCompact||'',link}
+   km:number(route.distance),avgSpeedKph:number(route.avgSpeed),points:number(route.points),
+   routeType:typeof route.type==='string'?route.type:null,
+   glider:item.glider?.name||item.glider?.nameCompact||'',link}
 }
 export async function dayFlights(date,read){
  const rows=new Map()
@@ -47,7 +50,7 @@ async function update(){
  for(const date of days)if(previous.days?.[date])out.days[date]=previous.days[date]
  if(key&&Date.now()>=out.retryAfter){
   for(const [i,date] of days.entries()){
-   if(Date.now()-(out.days[date]?.checked||0)<(i<2?3:24)*3600000)continue
+   if(out.days[date]?.version===2&&Date.now()-out.days[date].checked<(i<2?3:24)*3600000)continue
    try{
     const flights=await dayFlights(date,async(d,start)=>{
      await delay(1200)
@@ -55,7 +58,7 @@ async function update(){
      if(!res.ok)throw Error('HTTP '+res.status)
      return res.json()
     })
-    out.days[date]={flights,checked:Date.now()}
+    out.days[date]={version:2,flights,checked:Date.now()}
     console.log('Flights',date,flights.length)
    }catch(error){
     const reason=/^(HTTP [0-9]{3}|API rejected the request|Unavailable|Incomplete day)$/.test(error.message)?error.message:error.name
