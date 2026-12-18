@@ -160,3 +160,19 @@ export function discussionSections(body){
  }
  return sections
 }
+
+
+// Use linear interpolation between ranked flights, excluding missing points.
+export function dayScore(flights,metric){
+ if(metric==='count')return flights.length
+ const scores=flights.map(f=>f.points).filter(valid).sort((a,b)=>a-b)
+ if(!scores.length)return null
+ if(metric==='best')return scores.at(-1)
+ if(metric==='median')return median(scores)
+ if(metric==='sum'||metric==='mean'){
+  const sum=scores.reduce((a,b)=>a+b,0)
+  return metric==='sum'?sum:sum/scores.length
+ }
+ const i=(scores.length-1)*.9,lo=Math.floor(i)
+ return scores[lo]+(scores[Math.ceil(i)]-scores[lo])*(i-lo)
+}

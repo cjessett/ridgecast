@@ -392,3 +392,39 @@ time [data-age]{white-space:nowrap}
  .history .history-picker{width:100%}
  .history-picker input{flex:1;min-width:0}
 }
+
+.heat-body{display:flex;gap:clamp(24px,6vw,80px);align-items:flex-start;padding:4px 22px 24px}
+.heat-month{width:220px;flex:none}
+.heat-nav,.heat-scale,.heat-scale span{display:flex;align-items:center}
+.heat-nav{justify-content:space-between;margin-bottom:10px}
+.heat-nav select{font-weight:650;font-size:.95rem}
+.heat-nav button{font-size:1.4rem;width:30px;line-height:30px;background:#1b2a3c;border-radius:7px}
+.heat-nav button:disabled{opacity:.35;cursor:default}
+.heat-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
+.heat-grid small{font-size:.75rem}
+.heat-tile{display:block;aspect-ratio:1;border-radius:4px;box-shadow:inset 0 0 0 1px #fff1}
+.heat-tile.empty{background:#253448}
+.heat-tile.unknown{background:repeating-linear-gradient(135deg,#1b2838 0 3px,#394a5e 3px 5px)}
+.heat-tile.future{box-shadow:none;background:#0c1622}
+.heat-tile.c0{background:#125054}
+.heat-tile.c1{background:#137771}
+.heat-tile.c2{background:#13ab91}
+.heat-tile.c3{background:#52e0ad}
+.heat-tile.c4{background:#c7fc78}
+button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.heat-detail{flex:1;max-width:620px}
+.heat-detail>small{display:block;line-height:1.5}
+.heat-scale{gap:10px;flex-wrap:wrap;font-size:.8rem;color:var(--soft);margin:5px 0 12px}
+.heat-scale span{gap:5px}
+.heat i{width:13px;flex:none;border-radius:3px}
+.heat-best{margin-top:18px}
+.heat-best h3{font-size:.93rem;margin:0 0 6px}
+.heat-best button{display:grid;align-items:center;gap:10px;grid-template-columns:auto 1fr 1fr auto;width:100%;padding:9px 0;border-top:1px solid var(--line);font-size:.9rem;text-align:left}
+.heat-best button b{color:var(--accent)}
+@media(max-width:720px){
+ .heat-body{flex-direction:column;padding:0 13px 15px;gap:16px}
+ .heat-month{align-self:center}
+ .heat-detail{width:100%}
+ .heat-best button,.heat-best small{font-size:.81rem}
+}
+

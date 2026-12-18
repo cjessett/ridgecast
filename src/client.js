@@ -503,12 +503,94 @@ async function selectHistory(date){
  if(!flightData.archive?.years?.includes(year))return draw(null,'Not archived yet')
  draw(null,'Loading…')
  try{
-  const version=flightData.archive.versions?.[year]||Math.floor(Date.now()/300000)
-  const url='./data/history-'+year+'.json?v='+encodeURIComponent(version)
-  if(!archiveYears.has(url))archiveYears.set(url,json(url).catch(error=>{archiveYears.delete(url);throw error}))
-  const days=await archiveYears.get(url)
+  const days=await archiveYear(year)
   draw(days[date],'Not archived yet')
  }catch{draw(null,'Archive unavailable · try refresh')}
+}
+function archiveYear(year){
+ if(!flightData.archive?.years?.includes(year))return Promise.resolve({})
+ const version=flightData.archive.versions?.[year]||Math.floor(Date.now()/300000)
+ const url='./data/history-'+year+'.json?v='+encodeURIComponent(version)
+ if(!archiveYears.has(url))archiveYears.set(url,json(url).catch(error=>{archiveYears.delete(url);throw error}))
+ return archiveYears.get(url)
+}
+
+const heatMetrics={p90:'90th percentile',median:'Median points',mean:'Average points',best:'Highest score',sum:'Total points',count:'Flight count'}
+let heatMonth=dateKey().slice(0,7),heatMetric='p90',heatRevision=0
+function moveMonth(month,n){
+ const d=new Date(month+'-01T12:00Z')
+ d.setUTCMonth(d.getUTCMonth()+n)
+ return d.toISOString().slice(0,7)
+}
+function heatPanel(){
+ const last=dateKey().slice(0,7)
+ const first=(flightData.archive?.first||shiftFlightDate(dateKey(),-6)).slice(0,7)
+ if(heatMonth<first||heatMonth>last)heatMonth=last
+ const options=[]
+ for(let m=last;m>=first;m=moveMonth(m,-1)){
+  const label=new Date(m+'-01T12:00Z').toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:zone})
+  options.push('<option value="'+m+'" '+(m===heatMonth?'selected':'')+'>'+label+'</option>')
+ }
+ const choices=Object.entries(heatMetrics).map(([id,label])=>'<option value="'+id+'" '+(id===heatMetric?'selected':'')+'>'+label+'</option>').join('')
+ const filters='<div><small>'+esc(launchFilter==='All'?'All launches':launchFilter)+'</small><select class="pill" id="heatMetric" aria-label="Heatmap metric">'+choices+'</select></div>'
+ return '<section class="panel heat">'+titlebar('calendar','Flight heatmap',filters)+
+  '<div class="heat-body"><div class="heat-month"><div class="heat-nav"><button aria-label="Previous month" data-month-step="-1">‹</button><select id="heatMonth" aria-label="Flight month">'+options.join('')+'</select><button aria-label="Next month" data-month-step="1">›</button></div>'+
+  '<div class="heat-grid" id="heatGrid"></div></div><div class="heat-detail" id="heatDetail"></div></div></section>'
+}
+async function paintHeat(){
+ const grid=$('#heatGrid'),detail=$('#heatDetail'),select=$('#heatMonth')
+ if(!grid)return
+ const rev=++heatRevision
+ $('[data-month-step="-1"]').disabled=select.selectedIndex===select.options.length-1
+ $('[data-month-step="1"]').disabled=select.selectedIndex===0
+ grid.innerHTML=''
+ detail.textContent='Loading flight days…'
+ let archive={},failed=false
+ try{archive=await archiveYear(heatMonth.slice(0,4))}catch{failed=true}
+ if(rev!==heatRevision||!grid.isConnected)return
+ const start=heatMonth+'-01',today=dateKey(),end=moveMonth(heatMonth,1)+'-01'
+ const cuts=heatMetric==='count'?[2,5,10,20]:heatMetric==='sum'?[50,150,350,750]:[25,50,75,100]
+ const unit=heatMetric==='count'?'flights':'pts'
+ const ranked=[]
+ let html=['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=>'<small>'+d+'</small>').join('')
+ html+='<span></span>'.repeat(new Date(start+'T12:00Z').getUTCDay())
+ let missing=0
+ for(let date=start;date<end;date=shiftFlightDate(date,1)){
+  const data=flightData.days[date]||archive[date]
+  const flights=data?.flights.filter(f=>launchFilter==='All'||f.launch===launchFilter)||[]
+  const n=flights.length,value=dayScore(flights,heatMetric)
+  const level=!data?'unknown':!n?'empty':!valid(value)?'unknown':'c'+cuts.filter(c=>value>=c).length
+  const label=displayDate(date,true)
+  const score=valid(value)?(heatMetric==='count'?value:value.toFixed(1))+' '+unit:'No score'
+  const count=n+' flight'+(n===1?'':'s')
+  const tip=label+' · '+(!data?'No data':!n||heatMetric==='count'?count:score+' · '+count)
+  if(!data&&date<=today)missing++
+  if(n&&valid(value))ranked.push({date,label,score,value,count,level})
+  html+=date>today?'<span class="heat-tile future"></span>':'<button class="heat-tile '+level+'" data-heat-day="'+date+'" title="'+tip+'" aria-label="'+tip+'"></button>'
+ }
+ grid.innerHTML=html
+ ranked.sort((a,b)=>b.value-a.value||b.date.localeCompare(a.date))
+ const scale=['0+',...cuts.map(x=>x+'+')]
+ if(heatMetric==='count')scale[0]='1+'
+ const legend=scale.map((v,i)=>'<span><i class="heat-tile c'+i+'"></i>'+v+'</span>').join('')
+ const best=ranked.slice(0,3).map(d=>'<button data-heat-day="'+d.date+'"><i class="heat-tile '+d.level+'"></i><strong>'+d.label+'</strong><small>'+(heatMetric==='count'?'':d.count)+'</small><b>'+d.score+'</b></button>').join('')
+ const help=heatMetric==='p90'?'90th percentile of flight points. A single flight sets the score on a one-flight day.':'Select a square to see that day’s flights.'
+ detail.innerHTML='<div class="heat-scale"><span><i class="heat-tile empty"></i>No flights</span>'+legend+' '+unit+(missing?'<span><i class="heat-tile unknown"></i>No data</span>':'')+'</div>'+
+  '<small>'+help+'</small><div class="heat-best">'+(failed?'<small>Archive unavailable. Refresh to retry.</small>':'')+(best?'<h3>Top days</h3>'+best:'<small>No matching scores this month.</small>')+'</div>'
+}
+async function openHeatDay(date){
+ const rev=revision
+ archiveDate=date
+ if(flightRange==='day'){
+  flightRange='week'
+  await showFlights(new Set())
+ }else await selectHistory(date)
+ if(rev===revision&&archiveDate===date){
+  const section=$('.history')
+  section.tabIndex=-1
+  section.focus({preventScroll:true})
+  section.scrollIntoView({block:'start'})
+ }
 }
 function showFlights(expanded=null){
  const all=Object.keys(launchCodes),sites=launchFilter==='All'?all:[launchFilter]
@@ -528,7 +610,8 @@ function showFlights(expanded=null){
   const open=expanded?expanded.has(date):date===newest
   return '<details class="flight-group" data-date="'+date+'"'+(open?' open':'')+'><summary class="flight-day">'+heading+icon('down',18)+'</summary>'+detail+'</details>'
  }).join('')
- $('#view').innerHTML='<section class="panel">'+titlebar('flights',flightsHeading,'<div>'+selector+controls+'</div>')+days+'<div class="hint">'+note+'</div>'+rows+'</section>'+(flightRange==='week'?historyPanel():'')
+ $('#view').innerHTML='<section class="panel">'+titlebar('flights',flightsHeading,'<div>'+selector+controls+'</div>')+days+'<div class="hint">'+note+'</div>'+rows+'</section>'+(flightRange==='week'?historyPanel():'')+heatPanel()
+ paintHeat()
  const checked=Math.max(...Object.values(flightData.days).map(d=>d.checked).filter(valid))
  stamp(valid(checked)?checked:null)
  if(flightRange==='week')return selectHistory(archiveDate||shiftFlightDate(dates[0],-7))
@@ -561,6 +644,7 @@ async function flights(rev,background=false){
   sharedDay=''
   const launch=query.get('launch')
   if(Object.hasOwn(launchCodes,launch))launchFilter=launch
+  heatMonth=date.slice(0,7)
   const recent=date>=shiftFlightDate(dateKey(),-6)
   if(recent)flightDate=date
   else archiveDate=date
@@ -618,6 +702,13 @@ document.addEventListener('click',e=>{
   })
  }
  if(b.dataset.shareDay)return shareFlightDay(b)
+ if(b.dataset.heatDay)return openHeatDay(b.dataset.heatDay)
+ if(b.dataset.monthStep){
+  const select=$('#heatMonth')
+  select.selectedIndex-=Number(b.dataset.monthStep)
+  heatMonth=select.value
+  paintHeat()
+ }
  if(b.dataset.history)selectHistory(shiftFlightDate(archiveDate,Number(b.dataset.history)))
  if(b.dataset.period){flightRange=b.dataset.period;showFlights()}
  if(b.dataset.flightday){flightDate=b.dataset.flightday;showFlights();$('.days .active')?.scrollIntoView({block:'nearest',inline:'nearest'})}
@@ -645,6 +736,8 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){menu(false);$('#sites').focus()}})
 document.addEventListener('change',e=>{
+ if(e.target.id==='heatMetric'){heatMetric=e.target.value;paintHeat()}
+ if(e.target.id==='heatMonth'){heatMonth=e.target.value;paintHeat()}
  if(e.target.id==='historyDate')selectHistory(e.target.value)
  if(e.target.id==='launchFilter'){launchFilter=e.target.value;showFlights()}
  if(e.target.id==='camSelect')cameraPanel(e.target.value)
@@ -655,3 +748,4 @@ window.addEventListener('hashchange',()=>{window.scrollTo(0,0);render()})
 let last=Date.now()
 setInterval(()=>{if(!document.hidden&&Date.now()-last>1200000&&tab!=='live'&&tab!=='flights'){last=Date.now();refresh()}},60000)
 render()
+

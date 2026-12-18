@@ -70,3 +70,18 @@ test('monthly archive keeps flights after the top 50 and rejects out-of-month re
  assert.equal(days['2026-12-06'].flights.length,50)
  await assert.rejects(collectMonth('2026-11-30',async()=>({items:flights,list:{numberItems:54}}),x=>x),/Unexpected month/)
 })
+
+
+import {dayScore} from '../src/weather.js'
+test('calendar metrics keep zero scores and exclude unscored flights from point statistics',()=>{
+ const rows=[100,null,0,10].map(points=>({points}))
+ assert.equal(dayScore(rows,'p90'),82)
+ assert.equal(dayScore(rows,'sum'),110)
+ assert.equal(dayScore(rows,'mean'),110/3)
+ assert.equal(dayScore(rows,'best'),100)
+ assert.equal(dayScore(rows,'median'),10)
+ assert.equal(dayScore(rows,'count'),4)
+ assert.equal(dayScore([{points:25}],'p90'),25)
+ assert.equal(dayScore([{points:null}],'p90'),null)
+ assert.equal(dayScore([],'p90'),null)
+})
