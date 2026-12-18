@@ -44,7 +44,7 @@ export async function collectSeason(year,through,read,normalize){
  return result
 }
 
-export async function history(week,previous,readDay,readSeason,normalize){
+export async function history(week,previous,readDay,readSeason,normalize,compare){
  const db=existsSync(cache)?JSON.parse(readFileSync(cache,'utf8')):{days:{},videos:{}}
  const today=pacific(new Date()),end=shift(today,-7)
  for(const [date,day] of Object.entries(previous.days||{})){
@@ -62,7 +62,14 @@ export async function history(week,previous,readDay,readSeason,normalize){
  if(enabled){
   const batch=!db.byDay
   try{
-   if(batch){
+   if(!db.checkedDec5){
+    const date='2026-12-05'
+    const flights=await readDay(date)
+    console.log('Compare daily',date,db.days[date]?.flights.length,flights.length)
+    db.days[date]={flights,checked:Date.now()}
+    db.checkedDec5=true
+    await compare()
+   }else if(batch){
     const year=season(cursor)
     const result=await collectSeason(year,cursor,readSeason,normalize)
     const count=Object.values(result).reduce((n,d)=>n+d.flights.length,0)
