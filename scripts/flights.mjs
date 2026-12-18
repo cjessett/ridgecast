@@ -1,6 +1,6 @@
 import {history} from './history.mjs'
 import {launchCodes} from '../src/weather.js'
-import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs'
+import {readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {setTimeout as delay} from 'node:timers/promises'
 import {pathToFileURL} from 'node:url'
 
@@ -45,8 +45,10 @@ export async function dayFlights(date,read){
  throw Error('Incomplete day')
 }
 async function update(){
- const cache='.flights/week.json'
+ const cache='public/data/flights.json'
+ const archiveOnly=process.argv.includes('--archive')
  const key=process.env.XCONTEST_KEY
+ if(!key)throw Error('Missing XCONTEST_KEY')
  const request=async url=>{
    await delay(1200)
    const res=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(16000)})
@@ -61,7 +63,8 @@ async function update(){
  const days=Array.from({length:7},(_,i)=>dateKey(new Date(noon-i*86400000)))
  const out={days:{},status:key?'ready':'links',retryAfter:previous.retryAfter||0}
  for(const date of days)if(previous.days?.[date])out.days[date]=previous.days[date]
- if(key&&Date.now()>=out.retryAfter){
+ if(archiveOnly&&previous.status)out.status=previous.status
+ if(!archiveOnly&&Date.now()>=out.retryAfter){
   out.retryAfter=0
   for(const date of days){
    try{
@@ -80,16 +83,7 @@ async function update(){
   }
  }
  if(out.retryAfter>Date.now())out.status='unavailable'
- if(key){
-  mkdirSync('.flights',{recursive:true})
-  try{await history(out,previous,readDay,readMonth,normalizeFlight)}
-  catch{console.warn('History unavailable, preserving weekly data')}
- }
- if(key&&JSON.stringify(previous)!==JSON.stringify(out)){
-  mkdirSync('.flights',{recursive:true})
-  writeFileSync(cache,JSON.stringify(out))
-  if(process.env.GITHUB_OUTPUT)writeFileSync(process.env.GITHUB_OUTPUT,'changed=true\n',{flag:'a'})
- }
- writeFileSync('public/data/flights.json',JSON.stringify(out))
+ await history(out,previous,readDay,readMonth,normalizeFlight,archiveOnly)
+ writeFileSync(cache,JSON.stringify(out))
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await update()

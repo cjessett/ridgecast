@@ -1,3 +1,5 @@
+import {SITES,MODELS,getWeather,messages} from './weather.js'
+const valid=Number.isFinite
 const cameraRoot='https://cameras.alertcalifornia.org/public-camera-data/'
 const requestText=async(url,ms=9000)=>{
  const res=await fetch(url,{headers:{'User-Agent':'Ridgecast-SB/1.0 (Santa Barbara paragliding weather)'},signal:AbortSignal.timeout(ms)})
@@ -48,7 +50,7 @@ async function cameras(site){
  if(!cams.length)throw Error('No cameras')
  return {cams}
 }
-const lapseLocations={
+export const lapseLocations={
  '782SE':[34.51856,-119.79175,'Santa Ynez Crest'],
  SE425:[34.47038,-119.76220,'Via Gaitero'],
  '783SE':[34.50136,-119.72547,'La Cumbre'],

@@ -5,7 +5,6 @@ import {launchCodes} from '../src/weather.js'
 const pacific=d=>d.toLocaleDateString('sv-SE',{timeZone:'America/Los_Angeles'})
 const shift=(date,n)=>new Date(Date.parse(date+'T12:00Z')+n*86400000).toISOString().slice(0,10)
 const earliest='2006-10-01'
-const cache='.flights/history.json'
 export function flightDate(f){
  const match=f.link.match(/\/(\d{1,2})\.(\d{1,2})\.(\d{4})\//)
  if(match)return match[3]+'-'+match[2].padStart(2,'0')+'-'+match[1].padStart(2,'0')
@@ -46,8 +45,13 @@ export async function collectMonth(through,read,normalize){
  return result
 }
 
-export async function history(week,previous,readDay,readMonth,normalize){
- const db=existsSync(cache)?JSON.parse(readFileSync(cache,'utf8')):{days:{},videos:{}}
+export async function history(week,previous,readDay,readMonth,normalize,archiveOnly){
+ const meta=previous.archive
+ const db={days:{},videos:meta?.videos||{},version:3,retryAfter:meta?.retryAfter||0,dailyMonth:meta?.dailyMonth}
+ for(const year of meta?.years||[]){
+  if(!/^\d{4}$/.test(year))throw Error('Invalid archive year')
+  Object.assign(db.days,JSON.parse(readFileSync('public/data/history-'+year+'.json','utf8')))
+ }
  const today=pacific(new Date()),end=shift(today,-7)
  for(const [date,day] of Object.entries(previous.days||{})){
   if(date<=end&&day.version===2)db.days[date]=day
@@ -58,18 +62,10 @@ export async function history(week,previous,readDay,readMonth,normalize){
    if(Number.isFinite(Date.parse(v.posted))&&/^[\w-]{11}$/.test(v.id))db.videos[pacific(new Date(v.posted))]=v.id
   }
  }
- // Rebuild unbounded season snapshots, including false zero-flight days.
- const migrate=db.version!==3
- if(migrate){
-  db.days=Object.fromEntries(Object.entries(db.days).filter(([,d])=>d.version===2))
-  db.version=3
-  delete db.byDay
-  delete db.checkedDec5
- }
  let cursor=end
  const seek=()=>{while(cursor>=earliest&&db.days[cursor])cursor=shift(cursor,-1)}
  seek()
- if(week.status==='ready'&&cursor>=earliest&&Date.now()>=(db.retryAfter||0)){
+ if(archiveOnly&&week.status==='ready'&&cursor>=earliest&&Date.now()>=(db.retryAfter||0)){
   // Keep ordinary refreshes light and limit the initial rebuild to the existing archive.
   const deadline=Date.now()+150000
   try{
@@ -79,7 +75,7 @@ export async function history(week,previous,readDay,readMonth,normalize){
      seek()
     }
    }else{
-    for(let i=0;i<(migrate?15:3)&&cursor>=earliest&&Date.now()<deadline;i++){
+    for(let i=0;i<3&&cursor>=earliest&&Date.now()<deadline;i++){
      const result=await collectMonth(cursor,readMonth,normalize)
      const count=Object.values(result).reduce((n,d)=>n+d.flights.length,0)
      console.log('Historical month through',cursor,count,'flights')
@@ -111,7 +107,7 @@ export async function history(week,previous,readDay,readMonth,normalize){
   writeFileSync('public/data/history-'+year+'.json',content)
  }
  const dates=Object.keys(db.days).sort()
- week.archive={first:dates[0],years:Object.keys(years),versions,videos:db.videos}
+ week.archive={first:dates[0],years:Object.keys(years),versions,videos:db.videos,retryAfter:db.retryAfter,dailyMonth:db.dailyMonth,complete:cursor<earliest}
  console.log('Archive coverage',dates.length,'days',dates[0],dates.at(-1),Object.keys(db.videos).length,'videos')
- writeFileSync(cache,JSON.stringify(db))
+
 }

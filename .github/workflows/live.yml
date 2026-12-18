@@ -1,0 +1,42 @@
+name: Refresh live data
+on:
+  schedule:
+    - cron: '2-57/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/live.yml', 'scripts/live.mjs', 'scripts/flights.mjs', 'scripts/madis.py']
+permissions:
+  contents: write
+concurrency:
+  group: ridgecast-data
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - id: prepare
+        run: bash scripts/data-checkout.sh
+      - uses: actions/cache/restore@v4
+        if: steps.prepare.outputs.seed == 'true'
+        with:
+          path: .flights
+          key: flights-v1-migration
+          restore-keys: flights-v1-
+      - name: Import existing archive
+        if: steps.prepare.outputs.seed == 'true'
+        run: node scripts/seed.mjs
+      - name: Refresh station, camera, discussion and video feeds
+        run: node scripts/live.mjs
+      - name: Check seven flight days
+        env:
+          XCONTEST_KEY: ${{ secrets.XCONTEST_KEY }}
+        run: node scripts/flights.mjs
+      - name: Publish JSON
+        run: bash scripts/data-publish.sh live

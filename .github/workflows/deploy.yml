@@ -2,9 +2,8 @@ name: Ridgecast Pages
 on:
   push:
     branches: [main]
+    paths: ['src/client.js', 'src/index.html', 'src/style.css', 'src/coast.webp', 'src/weather.js', 'scripts/pages.mjs']
   pull_request:
-  schedule:
-    - cron: '*/5 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,26 +20,14 @@ jobs:
         with:
           node-version: 22
       - run: npm test && python3 -m unittest discover -s test && npm run build && npm run validate
-      - name: Collect live observations and build static site
+      - name: Package app with a fallback snapshot
         if: github.event_name != 'pull_request'
-        run: node scripts/pages.mjs
-      - uses: actions/cache/restore@v4
-        if: github.ref == 'refs/heads/main'
-        with:
-          path: .flights
-          key: flights-v1-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: flights-v1-
-      - name: Check all seven XContest days on every run
-        id: flights
-        if: github.ref == 'refs/heads/main'
-        env:
-          XCONTEST_KEY: ${{ secrets.XCONTEST_KEY }}
-        run: node scripts/flights.mjs
-      - uses: actions/cache/save@v4
-        if: steps.flights.outputs.changed == 'true'
-        with:
-          path: .flights
-          key: flights-v1-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          node scripts/pages.mjs
+          git fetch --depth=1 origin refs/heads/data
+          mkdir -p public/data
+          git archive FETCH_HEAD | tar -x -C public/data
+          test -s public/data/flights.json
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
