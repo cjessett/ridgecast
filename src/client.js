@@ -26,6 +26,12 @@ function wx(code,day=1,size=42){
  return [`<svg class="wx" width="${size}" height="${size}" viewBox="0 0 48 48" role="img" aria-label="${label}">${code<3?`<g transform="${code?'translate(1 0) scale(.72)':''}">${sun}</g>`:''}${code?`<g transform="${code===1?'translate(13 15) scale(.7)':code===2?'translate(6 8) scale(.88)':code>=45?'translate(0 -6)':''}">${cloud}</g>`:''}${precip}</svg>`,label]
 }
 const query=new URLSearchParams(location.search),key=Object.hasOwn(SITES,query.get('site'))?query.get('site'):'sb',site=SITES[key]
+const previewHeight=Number(query.get('header'))
+if(Number.isInteger(previewHeight)&&previewHeight>=220&&previewHeight<=900){
+ const hero=$('.hero')
+ hero.dataset.preview=previewHeight>420?'full':'panorama'
+ hero.style.setProperty('--preview-height',previewHeight+'px')
+}
 const tabs=['Overview','Hourly','Live','Forecast']
 let tab,day=0,hour=12,unit=localStorage.getItem('windUnit')==='kt'?'kt':'mph',revision=0,map,markers=[],timer
 const dateKey=(d=new Date())=>d.toLocaleDateString('sv-SE',{timeZone:zone})
@@ -395,7 +401,7 @@ function render(){
  tab=location.hash.slice(1).toLowerCase()
  if(!['hourly','live','forecast'].includes(tab))tab=tab==='models'?'forecast':'overview'
  $('nav').innerHTML=tabs.map(n=>`<a href="#${n.toLowerCase()}" ${tab===n.toLowerCase()?'class="active" aria-current="page"':''}>${icon(n.toLowerCase())}${n}</a>`).join('')
- $('#choices').innerHTML=Object.entries(SITES).map(([id,s])=>`<a href="?site=${id}#${tab}" class="${key===id?'active':''}">${s.name}<small>${s.peak} · ${ft(s.feet)}</small></a>`).join('')
+ $('#choices').innerHTML=Object.entries(SITES).map(([id,s])=>`<a href="?site=${id}${previewHeight>=220&&previewHeight<=900?'&amp;header='+previewHeight:''}#${tab}" class="${key===id?'active':''}">${s.name}<small>${s.peak} · ${ft(s.feet)}</small></a>`).join('')
  $('#units').textContent=unit
  $('#stamp').textContent=''
  $('#refresh').classList.add('busy')

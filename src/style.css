@@ -316,3 +316,19 @@ time [data-age]{white-space:nowrap}
 #report [role=region]:focus-visible{outline-offset:-2px}
 @media(max-width:880px){#report{min-height:0;max-height:max(70vh,390px)}}
 @media(max-width:640px){.report-pills button{font-size:.81rem;padding:6px 9px}#report [role=region]{padding-inline:13px}}
+
+/* Opt-in header previews keep the regular forecast layout unchanged. */
+.hero[data-preview]{height:var(--preview-height)}
+.hero[data-preview] .scene{inset:0;width:100%;object-position:35% 15%}
+.hero[data-preview]::before{background:linear-gradient(90deg,#0c1a30ed 0%,#0c1a30bd 28%,transparent 49%)}
+.hero[data-preview="panorama"] .scene{width:74%;left:auto;object-position:center 12%}
+.hero[data-preview="panorama"]::before{background:linear-gradient(90deg,#102137 26%,#102137a8 38%,transparent 54%)}
+@media(max-width:900px){
+ .hero[data-preview] .scene{object-position:28% 15%}
+ .hero[data-preview]::before{background:linear-gradient(90deg,#102137de 0%,#102137a6 34%,transparent 60%)}
+}
+@media(max-width:640px){
+ .hero[data-preview]{align-items:flex-end}
+ .hero[data-preview] .scene{width:100%;left:0;object-position:44% 15%}
+ .hero[data-preview]::before{background:linear-gradient(0deg,#081729f5,transparent 48%)}
+}
