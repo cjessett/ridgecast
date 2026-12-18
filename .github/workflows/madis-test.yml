@@ -1,0 +1,26 @@
+name: NOAA MADIS La Cumbre check
+on:
+  push:
+    branches: [test/madis-la-cumbre]
+permissions: {}
+jobs:
+  madis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Fetch public La Cumbre observation
+        run: |
+          python3 - <<'PY'
+          import urllib.request, urllib.error, re, sys
+          url='https://madis-data.ncep.noaa.gov/madisPublic/cgi-bin/madisXmlPublicDir?time=0&minbck=-59&minfwd=0&recwin=3&timefilter=0&dfltrsel=3&stasel=1&stanam=783SE&pvdrsel=0&varsel=2&qctype=0&qcsel=1&xml=1&csvmiss=0'
+          try:
+              response=urllib.request.urlopen(url, timeout=60)
+          except urllib.error.HTTPError as err:
+              response=err
+          data=response.read(2000000).decode('utf8','replace')
+          print('MADIS response',response.status,response.headers.get('Content-Type'),len(data))
+          print('Body sample',repr(data[:4200]))
+          checks={'station': '783SE' in data,'time':bool(re.search(r'\d\d:\d\d|\d{8,}',data)), 'wind':bool(re.search('wind|wspd|wdir|gust',data,re.I))}
+          print('Field checks',checks)
+          sys.exit(0 if response.status==200 and all(checks.values()) else 1)
+          PY
