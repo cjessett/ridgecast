@@ -380,3 +380,15 @@ time [data-age]{white-space:nowrap}
  .flight-link{font-size:.82rem;padding:6px 12px}
  .flight-result{font-size:clamp(.76rem,3.35vw,.92rem)}
 }
+
+.history .bar{padding-bottom:10px}
+.history .history-picker{gap:6px;flex-wrap:nowrap}
+.history-picker input{font:inherit;font-size:.94rem;cursor:pointer;color:var(--text);min-height:40px}
+.history-picker button{justify-content:center;font-size:1.4rem;line-height:1;min-width:40px;min-height:40px}
+.history-picker button:disabled{opacity:.35;cursor:default}
+.history .flight-count{color:var(--accent)}
+.history .hint{padding-top:0}
+@media(max-width:520px){
+ .history .history-picker{width:100%}
+ .history-picker input{flex:1;min-width:0}
+}

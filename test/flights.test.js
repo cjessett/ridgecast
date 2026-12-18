@@ -33,3 +33,18 @@ test('preserve original XContest scoring fields, including zero and missing valu
  const other=normalizeFlight(row)
  assert.deepEqual([other.km,other.avgSpeedKph,other.points,other.routeType],[null,null,0,'FREE_FLIGHT'])
 })
+
+import {collectSeason,flightDate} from '../scripts/history.mjs'
+test('archive keeps local flight dates and only completes after all four launches',async()=>{
+ const seen=new Set()
+ const days=await collectSeason(2027,'2026-10-02',async(y,id,start)=>{
+  seen.add(id)
+  const launch=Object.keys(launchCodes).find(k=>launchCodes[k]===id)
+  return {list:{numberItems:2},items:[{launch,link:'x/'+launch+'/01.10.2026/'+start}]}
+ },x=>x)
+ assert.equal(seen.size,4)
+ assert.equal(days['2026-10-01'].flights.length,8)
+ assert.equal(days['2026-10-02'].flights.length,0)
+ assert.equal(flightDate({link:'x',at:'2026-10-02T01:00:00Z'}),'2026-10-01')
+ await assert.rejects(collectSeason(2027,'2026-10-02',async()=>({list:{numberItems:1},items:[]}),x=>x))
+})

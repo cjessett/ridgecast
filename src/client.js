@@ -436,6 +436,59 @@ function weatherWatchLink(date){
  if(!id)return ''
  return external('https://www.youtube.com/watch?v='+id,'California Weather Watch'+(watchDays.has(date)?'':' (previous day)')+' ↗','flight-link')
 }
+const shiftFlightDate=(date,n)=>new Date(Date.parse(date+'T12:00Z')+n*86400000).toISOString().slice(0,10)
+function videoSearch(date){
+ const range='after:'+shiftFlightDate(date,-2)+' before:'+shiftFlightDate(date,1)
+ return external('https://www.youtube.com/@CaliforniaWeatherWatch/search?query='+encodeURIComponent(range),'Search California Weather Watch ↗','flight-link')
+}
+function flightDay(date,dayData,dates,archive=false,status='Not synced'){
+  const sites=launchFilter==='All'?Object.keys(launchCodes):[launchFilter]
+  const records=dayData?.flights.filter(f=>sites.includes(f.launch))
+    .sort((a,b)=>(b.points??-Infinity)-(a.points??-Infinity)||b.km-a.km)
+  const forecast=external('https://getupdraft.app/overview?valid_date='+date+'&view=map','Updraft forecast ↗','flight-link')
+  const count=records?records.length+' flight'+(records.length===1?'':'s'):status
+  const dayLabel=(date===dates[0]?'Today · ':date===dates[1]?'Yesterday · ':'')+displayDate(date,true)+(archive?', '+date.slice(0,4):'')
+  const heading='<strong>'+dayLabel+'</strong><span class="flight-count">'+count+'</span>'
+  const checked=dayData?'<small>Checked '+dated(dayData.checked,true)+'</small>':''
+  const detail='<div class="flight-sources">'+checked+'<div class="group">'+forecast+external(slofd+'#/'+date,'slofd flights ↗','flight-link')+(weatherWatchLink(date)||(archive?videoSearch(date):''))+'</div></div>'+flightResults(records)
+  return {heading,detail}
+}
+let archiveDate='',archiveRequest=0
+const archiveYears=new Map()
+function historyPanel(){
+ const first=flightData.archive?.first
+ const coverage=first?'Archive starts '+displayDate(first,true)+', '+first.slice(0,4):'Older dates are being added'
+ const picker='<div class="history-picker"><button class="pill" data-history="-1" aria-label="Previous flight day">‹</button><input class="pill" type="date" id="historyDate" aria-label="Flight date" min="2006-10-01" max="'+dateKey()+'" value="'+archiveDate+'"><button class="pill" data-history="1" aria-label="Next flight day">›</button></div>'
+ return '<section class="panel history">'+titlebar('calendar','Flight history',picker)+'<div class="hint">'+coverage+' · '+(launchFilter==='All'?'All launches':esc(launchFilter))+'</div><div id="historyResults" aria-live="polite"></div></section>'
+}
+async function selectHistory(date){
+ const picker=$('#historyDate'),box=$('#historyResults')
+ if(!picker||!box)return
+ const seq=++archiveRequest
+ if(!/^\d{4}-\d\d-\d\d$/.test(date)||date<picker.min||date>picker.max){
+  box.innerHTML='<div class="pad muted">Choose a date through today.</div>'
+  return
+ }
+ picker.value=archiveDate=date
+ $('[data-history="-1"]').disabled=date<=picker.min
+ $('[data-history="1"]').disabled=date>=picker.max
+ const today=dateKey(),dates=[today,shiftFlightDate(today,-1)]
+ const year=date.slice(0,4)
+ const draw=(data,status)=>{
+  if(seq!==archiveRequest||!box.isConnected)return
+  const {heading,detail}=flightDay(date,data,dates,true,status)
+  box.innerHTML='<div class="flight-day">'+heading+'</div>'+detail
+ }
+ if(flightData.days[date])return draw(flightData.days[date])
+ if(!flightData.archive?.years?.includes(year))return draw(null,'Not archived yet')
+ draw(null,'Loading…')
+ try{
+  const url='./data/history-'+year+'.json?v='+Math.floor(Date.now()/300000)
+  if(!archiveYears.has(url))archiveYears.set(url,json(url).catch(error=>{archiveYears.delete(url);throw error}))
+  const days=await archiveYears.get(url)
+  draw(days[date],'Not archived yet')
+ }catch{draw(null,'Archive unavailable · try refresh')}
+}
 function showFlights(expanded=null){
  const all=Object.keys(launchCodes),sites=launchFilter==='All'?all:[launchFilter]
  const start=Date.parse(dateKey()+'T12:00Z')
@@ -449,19 +502,13 @@ function showFlights(expanded=null){
  const newest=visible.find(date=>flightData.days[date]?.flights.some(f=>sites.includes(f.launch)))
  const rows=visible.map(date=>{
   const dayData=flightData.days[date]
-  const records=dayData?.flights.filter(f=>sites.includes(f.launch))
-    .sort((a,b)=>(b.points??-Infinity)-(a.points??-Infinity)||b.km-a.km)
-  const forecast=external('https://getupdraft.app/overview?valid_date='+date+'&view=map','Updraft forecast ↗','flight-link')
-  const count=records?records.length+' flight'+(records.length===1?'':'s'):'Not synced'
-  const dayLabel=(date===dates[0]?'Today · ':date===dates[1]?'Yesterday · ':'')+displayDate(date,true)
-  const heading='<strong>'+dayLabel+'</strong><span class="flight-count">'+count+'</span>'
-  const checked=dayData?'<small>Checked '+dated(dayData.checked,true)+'</small>':''
-  const detail='<div class="flight-sources">'+checked+'<div class="group">'+forecast+external(slofd+'#/'+date,'slofd flights ↗','flight-link')+weatherWatchLink(date)+'</div></div>'+flightResults(records)
+  const {heading,detail}=flightDay(date,dayData,dates)
   if(flightRange==='day')return '<div class="flight-day">'+heading+'</div>'+detail
   const open=expanded?expanded.has(date):date===newest
   return '<details class="flight-group" data-date="'+date+'"'+(open?' open':'')+'><summary class="flight-day">'+heading+icon('down',18)+'</summary>'+detail+'</details>'
  }).join('')
- $('#view').innerHTML='<section class="panel">'+titlebar('flights',flightsHeading,'<div>'+selector+controls+'</div>')+days+'<div class="hint">'+note+'</div>'+rows+'</section>'
+ $('#view').innerHTML='<section class="panel">'+titlebar('flights',flightsHeading,'<div>'+selector+controls+'</div>')+days+'<div class="hint">'+note+'</div>'+rows+'</section>'+(flightRange==='week'?historyPanel():'')
+ if(flightRange==='week')selectHistory(archiveDate||shiftFlightDate(dates[0],-7))
  const checked=Math.max(...Object.values(flightData.days).map(d=>d.checked).filter(valid))
  stamp(valid(checked)?checked:null)
 }
@@ -484,6 +531,8 @@ async function flights(rev,background=false){
  const expanded=background?new Set([...document.querySelectorAll('.flight-group[open]')].map(d=>d.dataset.date)):null
  const oldDay=flightData?.days[dateKey()]
  flightData=data||(flightData?{...flightData,status:'unavailable'}:{days:{},status:'links'})
+ archiveYears.clear()
+ for(const [day,id] of Object.entries(flightData.archive?.videos||{}))if(!watchDays.has(day)&&/^[\w-]{11}$/.test(id))watchDays.set(day,id)
  const matches=d=>d?.flights.some(f=>launchFilter==='All'||launchFilter===f.launch)
  const newFlightDay=!matches(oldDay)&&matches(flightData.days[dateKey()])
  showFlights(newFlightDay?null:expanded)
@@ -535,6 +584,7 @@ document.addEventListener('click',e=>{
    if(selected)panel.scrollTop=0
   })
  }
+ if(b.dataset.history)selectHistory(shiftFlightDate(archiveDate,Number(b.dataset.history)))
  if(b.dataset.period){flightRange=b.dataset.period;showFlights()}
  if(b.dataset.flightday){flightDate=b.dataset.flightday;showFlights();$('.days .active')?.scrollIntoView({block:'nearest',inline:'nearest'})}
  if(b.dataset.step)slide(b)
@@ -561,6 +611,7 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){menu(false);$('#sites').focus()}})
 document.addEventListener('change',e=>{
+ if(e.target.id==='historyDate')selectHistory(e.target.value)
  if(e.target.id==='launchFilter'){launchFilter=e.target.value;showFlights()}
  if(e.target.id==='camSelect')cameraPanel(e.target.value)
  if(e.target.id==='showWind')$('#map')?.classList.toggle('hidewind',!e.target.checked)
