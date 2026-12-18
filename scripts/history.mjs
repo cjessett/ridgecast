@@ -66,7 +66,7 @@ export async function history(week,previous,readDay,readMonth,normalize,archiveO
  const seek=()=>{while(cursor>=earliest&&db.days[cursor])cursor=shift(cursor,-1)}
  seek()
  if(archiveOnly&&week.status==='ready'&&cursor>=earliest&&Date.now()>=(db.retryAfter||0)){
-  // Keep ordinary refreshes light and limit the initial rebuild to the existing archive.
+  // Bound historical requests independently of the live refresh.
   const deadline=Date.now()+150000
   try{
    if(db.dailyMonth===cursor.slice(0,7)){
@@ -94,6 +94,13 @@ export async function history(week,previous,readDay,readMonth,normalize,archiveO
    else if(/^(Unexpected |Incomplete month|Missing flight date|Month too large)/.test(reason))db.dailyMonth=cursor.slice(0,7)
    else db.retryAfter=Date.now()+3600000
   }
+ }
+ if(process.env.GITHUB_STEP_SUMMARY){
+  const dates=Object.keys(db.days).sort()
+  const next=cursor<earliest?'Complete':'Next date to check: '+cursor
+  const summary=['### Flight archive',dates.length+' days from '+dates[0]+' through '+dates.at(-1),next]
+  if(week.retryAfter>Date.now()||db.retryAfter>Date.now())summary.push('Historical requests paused until '+new Date(Math.max(week.retryAfter||0,db.retryAfter||0)).toISOString())
+  writeFileSync(process.env.GITHUB_STEP_SUMMARY,summary.join('\n\n')+'\n',{flag:'a'})
  }
  const years={}
  for(const [date,day] of Object.entries(db.days)){
