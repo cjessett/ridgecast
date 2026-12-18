@@ -4,10 +4,14 @@ import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs'
 import {setTimeout as delay} from 'node:timers/promises'
 import {pathToFileURL} from 'node:url'
 
-export function flightURL(date,start,key){
+export function flightURL(date,start,key,siteId){
  const year=+date.slice(0,4)+(date.slice(5,7)>='10'?1:0)
+ // Without an explicit period, XContest can return just the top 50 for a site.
+ const filter=siteId
+  ?'&filter[site]='+encodeURIComponent(siteId)+'&filter[date_mode]=period&filter[date]='+date+'&filter[date_to]='+date
+  :'&filter[date]='+date
  return 'https://www.xcontest.org/api/data/?flights/world/'+year+'=&lng=en&key='+encodeURIComponent(key)+
-  '&list[start]='+start+'&list[num]=500&list[sort]=sum_points&list[dir]=down&filter[date]='+date+'&filter[country]=US&filter[catg]=FAI3'
+  '&list[start]='+start+'&list[num]=500&list[sort]=sum_points&list[dir]=down'+filter+'&filter[country]=US&filter[catg]=FAI3'
 }
 export function normalizeFlight(item){
  if(item.league?.flight?.isPublic===false||item.league?.flight?.isActive===false)return null
@@ -49,14 +53,8 @@ async function update(){
    if(!res.ok)throw Error('HTTP '+res.status)
    return res.json()
  }
- const readDay=date=>dayFlights(date,async(d,start)=>{
-  const page=await request(flightURL(d,start,key))
-  if(date==='2026-12-05'&&page.items?.length){
-   console.log('Daily fields',Object.keys(page.items[0].pointStart||{}).join(','),Object.keys(page.items[0].takeoff||{}).join(','),Object.keys(page.list||{}).join(','))
-  }
-  return page
- })
- const readSeason=(year,id,start)=>request(flightURL(year+'-01-01',start,key).replace('filter[date]='+year+'-01-01','filter[site]='+id))
+ const readDay=date=>dayFlights(date,(d,start)=>request(flightURL(d,start,key)))
+ const readMonth=(month,id,start)=>request(flightURL(month,start,key,id))
  const previous=key&&existsSync(cache)?JSON.parse(readFileSync(cache,'utf8')):{}
  const dateKey=d=>d.toLocaleDateString('sv-SE',{timeZone:'America/Los_Angeles'})
  const noon=Date.parse(dateKey(new Date())+'T12:00:00Z')
@@ -84,20 +82,7 @@ async function update(){
  if(out.retryAfter>Date.now())out.status='unavailable'
  if(key){
   mkdirSync('.flights',{recursive:true})
-  try{await history(out,previous,readDay,readSeason,normalizeFlight,async()=>{
-    const base=flightURL('2026-12-05',0,key).split('&filter[date]')[0]
-    const filters='&filter[country]=US&filter[catg]=FAI3'
-    const area='&filter[point]=-119.7028%2034.494317&filter[radius]=5000&filter[mode]=START'
-    const month='&filter[date_mode]=period&filter[date]=2026-12&filter[date_to]=2026-12'
-    for(const [label,q] of [['area day',area+'&filter[date]=2026-12-05'],['area month',area+month],['EJ month','&filter[site]='+launchCodes['EJ Bowl']+month],['EJ year','&filter[site]='+launchCodes['EJ Bowl']]]){
-     const data=await request(base+filters+q)
-     if(data.error)throw Error('API rejected the request')
-     const rows=data.items||[]
-     const local=rows.map(normalizeFlight).filter(Boolean)
-     const fifth=local.filter(f=>/\/0?5\.12\.2026\//.test(f.link))
-     console.log('Compare',label,JSON.stringify({total:data.list?.numberItems,returned:rows.length,local:local.length,fifth:fifth.length,days:new Set(local.map(f=>f.at?.slice(0,10))).size,first:local[0]?.points,last:local.at(-1)?.points}))
-    }
-  })}
+  try{await history(out,previous,readDay,readMonth,normalizeFlight)}
   catch{console.warn('History unavailable, preserving weekly data')}
  }
  if(key&&JSON.stringify(previous)!==JSON.stringify(out)){

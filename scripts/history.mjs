@@ -3,27 +3,28 @@ import {launchCodes} from '../src/weather.js'
 
 const pacific=d=>d.toLocaleDateString('sv-SE',{timeZone:'America/Los_Angeles'})
 const shift=(date,n)=>new Date(Date.parse(date+'T12:00Z')+n*86400000).toISOString().slice(0,10)
-const season=d=>Number(d.slice(0,4))+(d.slice(5,7)>='10'?1:0)
+const earliest='2006-10-01'
 const cache='.flights/history.json'
 export function flightDate(f){
- const match=f.link.match(/\/(\d{2})\.(\d{2})\.(\d{4})\//)
- if(match)return match[3]+'-'+match[2]+'-'+match[1]
+ const match=f.link.match(/\/(\d{1,2})\.(\d{1,2})\.(\d{4})\//)
+ if(match)return match[3]+'-'+match[2].padStart(2,'0')+'-'+match[1].padStart(2,'0')
  if(!f.at||!Number.isFinite(Date.parse(f.at)))throw Error('Missing flight date')
  return pacific(new Date(f.at))
 }
 
 // Only mark dates covered after all four sites and all pages succeed.
-export async function collectSeason(year,through,read,normalize){
+export async function collectMonth(through,read,normalize){
+ const month=through.slice(0,7)
  const rows=new Map()
  for(const [name,id] of Object.entries(launchCodes)){
   let start=0,total
   do{
-   if(start>=10000)throw Error('Season too large')
-   const data=await read(year,id,start)
+   if(start>=10000)throw Error('Month too large')
+   const data=await read(month,id,start)
    if(data.error)throw Error('API rejected the request')
    const count=data.list?.numberItems
    if(!Array.isArray(data.items)||!Number.isInteger(count)||count<0||
-      (start&&count!==total)||(!data.items.length&&start<count))throw Error('Incomplete season')
+      (start&&count!==total)||start+data.items.length>count||(!data.items.length&&start<count))throw Error('Incomplete month')
    total=count
    for(const item of data.items){
     const f=normalize(item)
@@ -32,19 +33,19 @@ export async function collectSeason(year,through,read,normalize){
      throw Error('Unexpected site records')
     }
     const date=flightDate(f)
-    if(f.launch!==name||season(date)!==year||rows.has(f.link))throw Error('Unexpected season records')
+    if(f.launch!==name||date.slice(0,7)!==month||rows.has(f.link))throw Error('Unexpected month records')
     rows.set(f.link,{date,f})
    }
    start+=data.items.length
   }while(start<total)
  }
  const result={},checked=Date.now()
- for(let d=(year-1)+'-10-01';d<=through;d=shift(d,1))result[d]={checked,flights:[]}
+ for(let d=month+'-01';d<=through;d=shift(d,1))result[d]={checked,flights:[]}
  for(const {date,f} of rows.values())result[date]?.flights.push(f)
  return result
 }
 
-export async function history(week,previous,readDay,readSeason,normalize,compare){
+export async function history(week,previous,readDay,readMonth,normalize){
  const db=existsSync(cache)?JSON.parse(readFileSync(cache,'utf8')):{days:{},videos:{}}
  const today=pacific(new Date()),end=shift(today,-7)
  for(const [date,day] of Object.entries(previous.days||{})){
@@ -56,37 +57,44 @@ export async function history(week,previous,readDay,readSeason,normalize,compare
    if(Number.isFinite(Date.parse(v.posted))&&/^[\w-]{11}$/.test(v.id))db.videos[pacific(new Date(v.posted))]=v.id
   }
  }
+ // Rebuild unbounded season snapshots, including false zero-flight days.
+ const migrate=db.version!==3
+ if(migrate){
+  db.days=Object.fromEntries(Object.entries(db.days).filter(([,d])=>d.version===2))
+  db.version=3
+  delete db.byDay
+  delete db.checkedDec5
+ }
  let cursor=end
- while(cursor>='2006-10-01'&&db.days[cursor])cursor=shift(cursor,-1)
- const enabled=week.status==='ready'&&cursor>='2006-10-01'&&Date.now()>=(db.retryAfter||0)
- if(enabled){
-  const batch=!db.byDay
+ const seek=()=>{while(cursor>=earliest&&db.days[cursor])cursor=shift(cursor,-1)}
+ seek()
+ if(week.status==='ready'&&cursor>=earliest&&Date.now()>=(db.retryAfter||0)){
+  // Keep ordinary refreshes light and limit the initial rebuild to the existing archive.
+  const deadline=Date.now()+150000
   try{
-   if(!db.checkedDec5){
-    const date='2026-12-05'
-    const flights=await readDay(date)
-    console.log('Compare daily',date,db.days[date]?.flights.length,flights.length)
-    db.days[date]={flights,checked:Date.now()}
-    db.checkedDec5=true
-    await compare()
-   }else if(batch){
-    const year=season(cursor)
-    const result=await collectSeason(year,cursor,readSeason,normalize)
-    const count=Object.values(result).reduce((n,d)=>n+d.flights.length,0)
-    if(!count&&year===season(end)&&cursor.slice(5,7)!=='10')throw Error('Empty current season')
-    db.days={...result,...db.days}
-    console.log('Historical season through',cursor,count,'flights')
+   if(db.dailyMonth===cursor.slice(0,7)){
+    for(let i=0;i<8&&cursor>=earliest&&cursor.slice(0,7)===db.dailyMonth;i++){
+     db.days[cursor]={flights:await readDay(cursor),checked:Date.now()}
+     seek()
+    }
    }else{
-    for(let i=0;i<8&&cursor>='2006-10-01';i++,cursor=shift(cursor,-1)){
-     if(!db.days[cursor])db.days[cursor]={flights:await readDay(cursor),checked:Date.now()}
+    for(let i=0;i<(migrate?15:3)&&cursor>=earliest&&Date.now()<deadline;i++){
+     const result=await collectMonth(cursor,readMonth,normalize)
+     const count=Object.values(result).reduce((n,d)=>n+d.flights.length,0)
+     console.log('Historical month through',cursor,count,'flights')
+     for(const [date,day] of Object.entries(result)){
+      if(day.flights.length)console.log('Archived',date,day.flights.length)
+      db.days[date]??=day
+     }
+     seek()
     }
    }
   }catch(e){
    const denied=/^(HTTP (401|403|429)|API rejected the request)$/.test(e.message)
-   const reason=/^(HTTP \d{3}|API rejected the request|Unexpected site records|Unexpected season records|Incomplete season|Empty current season|Missing flight date|Season too large)$/.test(e.message)?e.message:e.name
-   console.warn('Archive paused',reason)
+   const reason=/^(HTTP \d{3}|API rejected the request|Unexpected site records|Unexpected month records|Incomplete month|Missing flight date|Month too large)$/.test(e.message)?e.message:e.name
+   console.warn('Archive paused',cursor,reason)
    if(denied)week.retryAfter=Date.now()+12*3600000
-   else if(batch&&!/^(HTTP 5|TimeoutError|TypeError)/.test(reason))db.byDay=true
+   else if(/^(Unexpected |Incomplete month|Missing flight date|Month too large)/.test(reason))db.dailyMonth=cursor.slice(0,7)
    else db.retryAfter=Date.now()+3600000
   }
  }

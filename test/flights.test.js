@@ -34,10 +34,11 @@ test('preserve original XContest scoring fields, including zero and missing valu
  assert.deepEqual([other.km,other.avgSpeedKph,other.points,other.routeType],[null,null,0,'FREE_FLIGHT'])
 })
 
-import {collectSeason,flightDate} from '../scripts/history.mjs'
+import {collectMonth,flightDate} from '../scripts/history.mjs'
 test('archive keeps local flight dates and only completes after all four launches',async()=>{
  const seen=new Set()
- const days=await collectSeason(2027,'2026-10-02',async(y,id,start)=>{
+ const days=await collectMonth('2026-10-02',async(month,id,start)=>{
+  assert.equal(month,'2026-10')
   seen.add(id)
   const launch=Object.keys(launchCodes).find(k=>launchCodes[k]===id)
   return {list:{numberItems:2},items:[{launch,link:'x/'+launch+'/01.10.2026/'+start}]}
@@ -46,5 +47,26 @@ test('archive keeps local flight dates and only completes after all four launche
  assert.equal(days['2026-10-01'].flights.length,8)
  assert.equal(days['2026-10-02'].flights.length,0)
  assert.equal(flightDate({link:'x',at:'2026-10-02T01:00:00Z'}),'2026-10-01')
- await assert.rejects(collectSeason(2027,'2026-10-02',async()=>({list:{numberItems:1},items:[]}),x=>x))
+ await assert.rejects(collectMonth('2026-10-02',async()=>({list:{numberItems:1},items:[]}),x=>x))
+})
+
+test('historical site queries use explicit month bounds and the correct season',()=>{
+ const url=new URL(flightURL('2026-12',50,'test',launchCodes['EJ Bowl']))
+ const q=url.searchParams
+ assert.ok(q.has('flights/world/2027'))
+ assert.equal(q.get('filter[date_mode]'),'period')
+ assert.equal(q.get('filter[date]'),'2026-12')
+ assert.equal(q.get('filter[date_to]'),'2026-12')
+ assert.equal(q.get('filter[site]'),launchCodes['EJ Bowl'])
+ assert.equal(q.get('list[start]'),'50')
+ assert.equal(flightDate({link:'x/5.12.2026/20:10'}),'2026-12-05')
+})
+test('monthly archive keeps flights after the top 50 and rejects out-of-month results',async()=>{
+ const flights=Array.from({length:54},(_,i)=>({launch:'EJ Bowl',link:'x/'+i+'/'+(i<50?'6':'5')+'.12.2026/19:30',points:100-i}))
+ const days=await collectMonth('2026-12-11',async(_,id,start)=>id===launchCodes['EJ Bowl']
+  ?{items:flights.slice(start,start+50),list:{numberItems:54}}
+  :{items:[],list:{numberItems:0}},x=>x)
+ assert.equal(days['2026-12-05'].flights.length,4)
+ assert.equal(days['2026-12-06'].flights.length,50)
+ await assert.rejects(collectMonth('2026-11-30',async()=>({items:flights,list:{numberItems:54}}),x=>x),/Unexpected month/)
 })
