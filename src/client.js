@@ -291,7 +291,6 @@ function stations(data){
  const lc=rows.find(s=>s.id==='783SE'&&s.at)
  $('#featured').innerHTML=`<button data-focus="783SE" class="focus" ${lc?'':'disabled'}><span><strong>La Cumbre</strong><small>783SE · SCE-3456</small></span>${lc?`<span>${wind([lc.speed,lc.deg])}<small>${valid(lc.gust)?'Gust '+speed(lc.gust)+' '+unit:'Wind · '+unit}</small></span><b>${tempWithTime(lc)}</b><small>${dated(lc.at,true)}</small>`:'<small>Observation unavailable</small>'}</button>${external(windAlert,'WindAlert','pill')}`
  const sources=data.generatedAt?[...new Set(rows.filter(s=>valid(s.speed)).map(s=>s.source))].join(' · '):[data.localCount?data.localCount+' from SB Live Lapse':'SB Live Lapse unavailable',data.regional,rows.some(s=>s.source==='MesoWest')?'MesoWest':null].filter(Boolean).join(' · ')
- $('#stationList').innerHTML='<div class="hint">'+rows.length+' stations · '+(data.generatedAt?'Snapshot '+dated(data.generatedAt,true)+' · ':'')+esc(sources)+' · '+unit+' · Gray markers indicate observations over 90 minutes old. A dash means no reading.</div>'+rows.map((s,i)=>`<button class="station" data-station="${i}"><span>${esc(s.name)}<small>${s.alias?esc(s.alias)+' · ':''}${esc(s.id)} · ${(distance(s)*69).toFixed(1)} mi · ${esc(s.source)}</small></span><b>${tempWithTime(s)}</b>${wind([s.speed,s.deg])}<small class="gust">Gust ${valid(s.gust)?speed(s.gust):'—'}</small><small>${dated(s.at,true)||'Time unavailable'}</small></button>`).join('')
  const latest=Math.max(...rows.map(s=>Date.parse(s.at)).filter(valid))
  stamp(valid(latest)?latest:null)
  if(!map)return
@@ -352,7 +351,6 @@ async function live(rev){
  <div class="group"><label><input type="checkbox" id="showWind" checked> Wind · ${unit}</label><label><input type="checkbox" id="showCams" checked> Cameras</label></div></div>
  </section>
  <section class="panel" id="camPanel">${titlebar('camera','Mountain cameras',external(cameraConsole,'ALERTCalifornia | UC San Diego'))}<div id="cameras">${loading('cameras')}</div></section>
- <section class="panel">${titlebar('forecast','Station observations')}<div id="stationList" class="scroll">${loading('stations')}</div></section>
  <section class="panel">${titlebar('plane','Live pilot tracking',external('https://flyxc.app/','Open flyXC','pill'))}<div class="pad">${frame('https://flyxc.app/','flyXC live tracking')}</div></section>`
  const mapReady=leaflet().then(L=>{
   if(revision!==rev)return
@@ -381,7 +379,6 @@ async function live(rev){
      else{
        stamp()
        $('#featured').innerHTML=external(windAlert,'La Cumbre · WindAlert SCE-3456','pill')
-       $('#stationList').innerHTML=failed('Wind observations unavailable.')
        markers.forEach(m=>m.remove());markers=[];windData=[]
      }
    }else if(data)camerasOnMap(data)
@@ -437,7 +434,7 @@ function showFlights(expanded=null){
  const rows=visible.map(date=>{
   const dayData=flightData.days[date]
   const records=dayData?.flights.filter(f=>sites.includes(f.launch))
-  const forecast=external('https://getupdraft.app/overview?valid_date='+date+'&view=map','Updraft forecast ↗','flight-link')
+  const forecast=external('https://getupdraft.app/overview?valid_date='+date+'&view=map','View Updraft forecast for this day ↗','flight-link')
   const count=records?records.length+' flight'+(records.length===1?'':'s'):'Not synced'
   const dayLabel=(date===dates[0]?'Today · ':date===dates[1]?'Yesterday · ':'')+displayDate(date,true)
   const heading='<strong>'+dayLabel+'</strong><span class="flight-count">'+count+'</span>'
