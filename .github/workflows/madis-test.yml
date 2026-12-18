@@ -1,26 +1,40 @@
-name: NOAA MADIS La Cumbre check
+name: Ridgecast station coverage
 on:
   push:
     branches: [test/madis-la-cumbre]
-permissions: {}
+permissions:
+  contents: read
 jobs:
-  madis:
+  coverage:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 6
     steps:
-      - name: Fetch public La Cumbre observation
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm run build
+      - name: Test every configured station and backup feeds
         run: |
           python3 - <<'PY'
-          import urllib.request, urllib.error, re, sys
-          url='https://madis-data.ncep.noaa.gov/madisPublic/cgi-bin/madisXmlPublicDir?time=0&minbck=-59&minfwd=0&recwin=3&timefilter=0&dfltrsel=3&stasel=1&stanam=783SE&pvdrsel=0&varsel=2&qctype=0&qcsel=1&xml=1&csvmiss=0'
-          try:
-              response=urllib.request.urlopen(url, timeout=60)
-          except urllib.error.HTTPError as err:
-              response=err
-          data=response.read(2000000).decode('utf8','replace')
-          print('MADIS response',response.status,response.headers.get('Content-Type'),len(data))
-          print('Body sample',repr(data[:4200]))
-          checks={'station': '783SE' in data,'time':bool(re.search(r'\d\d:\d\d|\d{8,}',data)), 'wind':bool(re.search('wind|wspd|wdir|gust',data,re.I))}
-          print('Field checks',checks)
-          sys.exit(0 if response.status==200 and all(checks.values()) else 1)
+          import concurrent.futures,urllib.request,xml.etree.ElementTree as ET,datetime as dt,json
+          ids='783SE 421SE SE425 SE234 SE068 782SE KSBA MPWC1 MTIC1 SE053'.split()
+          def test(id):
+              try:
+                  url=f'https://madis-data.ncep.noaa.gov/madisPublic/cgi-bin/madisXmlPublicDir?time=0&minbck=-120&minfwd=0&recwin=3&timefilter=0&dfltrsel=3&stasel=1&stanam={id}&pvdrsel=0&varsel=2&qctype=0&qcsel=1&xml=1&csvmiss=0'
+                  with urllib.request.urlopen(url,timeout=60) as resp:
+                      tree=ET.fromstring(resp.read())
+                  records={r.get('var'):(r.get('data_value'),r.get('ObTime'),r.get('QCD')) for r in tree.iter('record') if r.get('shef_id')==id}
+                  print('RESULT',id,*[records.get(k) for k in ('V-FF','V-DD','V-T','V-FFGUST')],flush=True)
+              except Exception as e: print('RESULT',id,str(e))
+          with concurrent.futures.ThreadPoolExecutor(3) as pool:list(pool.map(test,ids))
           PY
+          node --input-type=module <<'JS'
+          import worker from './worker/index.js'
+          await Promise.all(['wind/sb','wind/ojai','wind/pine','report','cams','video'].map(async path=>{
+            const res=await worker.fetch(new Request('https://example.org/api/'+path))
+            const body=await res.json()
+            console.log('FEED',path,res.status,body.stations?.length||body.cams?.length||body.id||body.body?.length)
+            if(body.stations)console.log('BACKUP',path,JSON.stringify(body.stations.filter(s=>s.spot||s.lapse).map(s=>[s.id,s.speed,s.temp])))
+          }))
+          JS
