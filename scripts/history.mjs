@@ -1,4 +1,5 @@
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 import {launchCodes} from '../src/weather.js'
 
 const pacific=d=>d.toLocaleDateString('sv-SE',{timeZone:'America/Los_Angeles'})
@@ -103,9 +104,14 @@ export async function history(week,previous,readDay,readMonth,normalize){
   const year=date.slice(0,4)
   ;(years[year]??={})[date]=day
  }
- for(const [year,days] of Object.entries(years))writeFileSync('public/data/history-'+year+'.json',JSON.stringify(days))
+ const versions={}
+ for(const [year,days] of Object.entries(years)){
+  const content=JSON.stringify(days)
+  versions[year]=createHash('sha256').update(content).digest('hex').slice(0,16)
+  writeFileSync('public/data/history-'+year+'.json',content)
+ }
  const dates=Object.keys(db.days).sort()
- week.archive={first:dates[0],years:Object.keys(years),videos:db.videos}
+ week.archive={first:dates[0],years:Object.keys(years),versions,videos:db.videos}
  console.log('Archive coverage',dates.length,'days',dates[0],dates.at(-1),Object.keys(db.videos).length,'videos')
  writeFileSync(cache,JSON.stringify(db))
 }

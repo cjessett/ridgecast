@@ -483,7 +483,8 @@ async function selectHistory(date){
  if(!flightData.archive?.years?.includes(year))return draw(null,'Not archived yet')
  draw(null,'Loading…')
  try{
-  const url='./data/history-'+year+'.json?v='+Math.floor(Date.now()/300000)
+  const version=flightData.archive.versions?.[year]||Math.floor(Date.now()/300000)
+  const url='./data/history-'+year+'.json?v='+encodeURIComponent(version)
   if(!archiveYears.has(url))archiveYears.set(url,json(url).catch(error=>{archiveYears.delete(url);throw error}))
   const days=await archiveYears.get(url)
   draw(days[date],'Not archived yet')
