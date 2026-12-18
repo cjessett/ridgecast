@@ -56,6 +56,8 @@ function wind(w){
 const levelNote=()=>site.low?site.levels.filter(v=>v<site.feet).map(ft).join(' and ')+' winds sampled over '+site.valley+' because these heights are below launch elevation.':''
 const legend=()=>`<div class="legend">${icon('info',16)}<span>Winds in ${unit} · Arrows point downwind · Letters show wind origin · Heights MSL. ${levelNote()}</span></div>`
 const external=(href,name,cls='source')=>`<a class="${cls}" target="_blank" rel="noopener" href="${esc(href)}">${esc(name)}</a>`
+const slofd='https://slofd.com/'
+const flightsHeading='Recent flights '+external(slofd,'slofd ↗')
 const titlebar=(ico,text,extra='')=>`<div class="bar"><h2>${icon(ico,21)}${text}</h2>${extra}</div>`
 const loading=(text='forecast')=>`<div class="loading" role="status">Loading ${text}…</div>`
 const failed=message=>`<div class="error">${message} <button data-action="refresh">Retry</button></div>`
@@ -352,6 +354,7 @@ async function live(rev){
  <div class="group"><label><input type="checkbox" id="showWind" checked> Wind · ${unit}</label><label><input type="checkbox" id="showCams" checked> Cameras</label></div></div>
  </section>
  <section class="panel" id="camPanel">${titlebar('camera','Mountain cameras',external(cameraConsole,'ALERTCalifornia | UC San Diego'))}<div id="cameras">${loading('cameras')}</div></section>
+ <section class="panel">${titlebar('flights','SLOFD',external(slofd,'Open slofd ↗','pill'))}</section>
  <section class="panel">${titlebar('plane','Live pilot tracking',external('https://flyxc.app/','Open flyXC','pill'))}<div class="pad">${frame('https://flyxc.app/','flyXC live tracking')}</div></section>`
  const mapReady=loadLeaflet().then(L=>{
   if(revision!==rev)return
@@ -445,17 +448,17 @@ function showFlights(expanded=null){
   const dayLabel=(date===dates[0]?'Today · ':date===dates[1]?'Yesterday · ':'')+displayDate(date,true)
   const heading='<strong>'+dayLabel+'</strong><span class="flight-count">'+count+'</span>'
   const checked=dayData?'<small>Checked '+dated(dayData.checked,true)+'</small>':''
-  const detail='<div class="flight-sources">'+checked+'<div class="group">'+forecast+'</div></div>'+flightResults(records)
+  const detail='<div class="flight-sources">'+checked+'<div class="group">'+forecast+external(slofd+'#/'+date,'slofd ↗','flight-link')+'</div></div>'+flightResults(records)
   if(flightRange==='day')return '<div class="flight-day">'+heading+'</div>'+detail
   const open=expanded?expanded.has(date):date===newest
   return '<details class="flight-group" data-date="'+date+'"'+(open?' open':'')+'><summary class="flight-day">'+heading+icon('down',18)+'</summary>'+detail+'</details>'
  }).join('')
- $('#view').innerHTML='<section class="panel">'+titlebar('flights','Recent flights','<div>'+selector+controls+'</div>')+days+'<div class="hint">'+note+'</div>'+rows+'</section>'
+ $('#view').innerHTML='<section class="panel">'+titlebar('flights',flightsHeading,'<div>'+selector+controls+'</div>')+days+'<div class="hint">'+note+'</div>'+rows+'</section>'
  const checked=Math.max(...Object.values(flightData.days).map(d=>d.checked).filter(valid))
  stamp(valid(checked)?checked:null)
 }
 async function flights(rev,background=false){
- if(!background)$('#view').innerHTML=waitPanel('flightResults',titlebar('flights','Recent flights'))
+ if(!background)$('#view').innerHTML=waitPanel('flightResults',titlebar('flights',flightsHeading))
  const data=staticSite?await json('./data/flights.json?v='+Math.floor(Date.now()/300000)).catch(()=>null):null
  if(rev!==revision)return
  const expanded=background?new Set([...document.querySelectorAll('.flight-group[open]')].map(d=>d.dataset.date)):null
