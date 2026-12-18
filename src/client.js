@@ -70,10 +70,21 @@ async function json(url){
  return r.json()
 }
 const staticSite=document.documentElement.hasAttribute('data-pages')
+// Data refreshes publish only JSON. The Pages build carries a last-known snapshot.
+const dataRoot='https://raw.githubusercontent.com/cjessett/ridgecast/data/'
+async function snapshotJSON(file){
+ try{
+  const response=await fetch(dataRoot+file,{signal:AbortSignal.timeout(8000)})
+  if(!response.ok)throw Error('Data branch unavailable')
+  return await response.json()
+ }catch{
+  return json('./data/'+file)
+ }
+}
 async function loadSnapshot(kind,model){
  if(kind==='weather')return getWeather(site,model,json)
  const file=kind==='wind'?'wind-'+key:kind
- const data=await json('./data/'+file+'.json?v='+Math.floor(Date.now()/120000))
+ const data=await snapshotJSON(file+'.json?v='+Math.floor(Date.now()/120000))
  if(kind==='report'&&Date.now()-data.generatedAt>3600000)return getReport(json).catch(()=>data)
  if(kind==='wind'){
   const recent=iso=>{const age=Date.now()-Date.parse(iso);return age>=-600000&&age<10800000}
@@ -510,8 +521,8 @@ async function selectHistory(date){
 function archiveYear(year){
  if(!flightData.archive?.years?.includes(year))return Promise.resolve({})
  const version=flightData.archive.versions?.[year]||Math.floor(Date.now()/300000)
- const url='./data/history-'+year+'.json?v='+encodeURIComponent(version)
- if(!archiveYears.has(url))archiveYears.set(url,json(url).catch(error=>{archiveYears.delete(url);throw error}))
+ const url='history-'+year+'.json?v='+encodeURIComponent(version)
+ if(!archiveYears.has(url))archiveYears.set(url,snapshotJSON(url).catch(error=>{archiveYears.delete(url);throw error}))
  return archiveYears.get(url)
 }
 
@@ -616,7 +627,7 @@ async function flights(rev,background=false){
  if(!background)$('#view').innerHTML=waitPanel('flightResults',titlebar('flights',flightsHeading))
  if(background)memo.delete('/api/video')
  const [data,videoFeed]=await Promise.all([
-  staticSite?json('./data/flights.json?v='+Math.floor(Date.now()/300000)).catch(()=>null):null,
+  staticSite?snapshotJSON('flights.json?v='+Math.floor(Date.now()/300000)).catch(()=>null):null,
   load('video').catch(()=>null)
  ])
  if(rev!==revision)return

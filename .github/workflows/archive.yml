@@ -1,0 +1,33 @@
+name: Backfill flight archive
+on:
+  schedule:
+    - cron: '14,44 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/archive.yml', 'scripts/history.mjs']
+permissions:
+  contents: write
+concurrency:
+  group: ridgecast-data
+  cancel-in-progress: false
+jobs:
+  backfill:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - id: prepare
+        run: bash scripts/data-checkout.sh
+      - name: Backfill missing months
+        if: steps.prepare.outputs.seed == 'false'
+        env:
+          XCONTEST_KEY: ${{ secrets.XCONTEST_KEY }}
+        run: node scripts/flights.mjs --archive
+      - name: Publish archive
+        if: steps.prepare.outputs.seed == 'false'
+        run: bash scripts/data-publish.sh archive

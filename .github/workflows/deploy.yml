@@ -2,7 +2,12 @@ name: Ridgecast Pages
 on:
   push:
     branches: [main]
-    paths: ['src/client.js', 'src/index.html', 'src/style.css', 'src/coast.webp', 'src/weather.js', 'scripts/pages.mjs']
+    paths-ignore:
+      - 'scripts/live.mjs'
+      - 'scripts/history.mjs'
+      - 'scripts/flights.mjs'
+      - '.github/workflows/live.yml'
+      - '.github/workflows/archive.yml'
   pull_request:
   workflow_dispatch:
 permissions:
