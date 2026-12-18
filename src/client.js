@@ -84,16 +84,21 @@ async function snapshotJSON(file){
 async function loadSnapshot(kind,model){
  if(kind==='weather')return getWeather(site,model,json)
  const file=kind==='wind'?'wind-'+key:kind
- const data=await snapshotJSON(file+'.json?v='+Math.floor(Date.now()/120000))
- if(kind==='report'&&Date.now()-data.generatedAt>3600000)return getReport(json).catch(()=>data)
+ const snapshot=snapshotJSON(file+'.json?v='+Math.floor(Date.now()/120000))
  if(kind==='wind'){
-  const recent=iso=>{const age=Date.now()-Date.parse(iso);return age>=-600000&&age<10800000}
-  for(const s of data.stations){
-   if(!recent(s.tempAt||s.at))s.temp=null
-   if(!recent(s.at))s.speed=s.gust=s.deg=null
-  }
-  if(!data.stations.some(s=>valid(s.speed)))throw Error('No recent readings')
+  const [saved,local,regional]=await Promise.all([
+   snapshot.catch(()=>null),
+   fetch('https://ridgecast-wind.adorableostrich32.chatgpt.site/stations.json',{signal:AbortSignal.timeout(11000)})
+    .then(r=>r.ok?r.json():null).then(d=>Array.isArray(d?.stations)?d.stations:[]).catch(()=>[]),
+   fetch(iemURL,{cache:'no-cache',signal:AbortSignal.timeout(6500)})
+    .then(r=>r.json()).then(data=>iemReadings(data,site)).catch(()=>[])
+  ])
+  const stations=mergeStations([local,saved?.stations||[],regional,windData])
+  if(!stations.some(s=>valid(s.speed)))throw Error('No recent readings')
+  return {stations,generatedAt:saved?.generatedAt}
  }
+ const data=await snapshot
+ if(kind==='report'&&Date.now()-data.generatedAt>3600000)return getReport(json).catch(()=>data)
  return data
 }
 function load(kind,model='blend'){
@@ -302,15 +307,17 @@ function windFlag(s,stale,main){
 function stations(data){
  const rows=data.stations.sort((a,b)=>Number(b.id==='783SE')-Number(a.id==='783SE')||Number(!!b.spot)-Number(!!a.spot)||Number(!!b.lapse)-Number(!!a.lapse)||distance(a)-distance(b))
  windData=rows
- const lc=rows.find(s=>s.id==='783SE'&&s.at)
+ const lc=rows.find(s=>s.id==='783SE'&&valid(s.speed))
  $('#featured').innerHTML=`<button data-focus="783SE" class="focus" ${lc?'':'disabled'}><span><strong>La Cumbre</strong><small>783SE · SCE-3456</small></span>${lc?`<span>${wind([lc.speed,lc.deg])}<small>${valid(lc.gust)?'Gust '+speed(lc.gust)+' '+unit:'Wind · '+unit}</small></span><b>${tempWithTime(lc)}</b><small>${dated(lc.at,true)}</small>`:'<small>Observation unavailable</small>'}</button>${external(windAlert,'WindAlert','pill')}`
- const sources=data.generatedAt?[...new Set(rows.filter(s=>valid(s.speed)).map(s=>s.source))].join(' · '):[data.localCount?data.localCount+' from SB Live Lapse':'SB Live Lapse unavailable',data.regional,rows.some(s=>s.source==='MesoWest')?'MesoWest':null].filter(Boolean).join(' · ')
- const latest=Math.max(...rows.map(s=>Date.parse(s.at)).filter(valid))
+ const times=rows.filter(s=>valid(s.speed)).map(s=>Date.parse(s.at)).filter(valid)
+ const latest=Math.max(...times)
  stamp(valid(latest)?latest:null)
+ const delayed=times.filter(at=>Date.now()-at>1800000).length
+ $('#windStatus').textContent=delayed?delayed+' of '+times.length+' wind reports over 30 minutes old. Faded markers show older or missing reports.':''
  if(!map)return
  markers.forEach(m=>m.remove())
  markers=rows.map(s=>{
-  const stale=!s.at||Date.now()-Date.parse(s.at)>5400000
+  const stale=!s.at||Date.now()-Date.parse(s.at)>1800000
   const main=s.id==='783SE'
   const pin=windFlag(s,stale,main)
   const icon=L.divIcon({className:'mapicon',html:pin,iconSize:[62,48],iconAnchor:[20,20]})
@@ -361,6 +368,7 @@ function camerasOnMap(data){
 async function live(rev){
  $('#view').innerHTML=`<section class="panel">${titlebar('live','Wind stations',`<div class="links">${external('https://sb-live-lapse.com/','SB Live Lapse')}${external('https://windalert.com/search','WindAlert map')}</div>`)}
  <div id="featured">${loading('La Cumbre')}</div>
+ <div id="windStatus" class="muted" role="status" style="padding:0 1rem;line-height:2;font-size:.82rem"></div>
  <div id="map"></div><div class="mapbar"><div class="group"><button class="pill" data-focus="local">SB stations</button><button class="pill" data-focus="launch">${site.peak}</button></div>
  <div class="group"><label><input type="checkbox" id="showWind" checked> Wind · ${unit}</label><label><input type="checkbox" id="showCams" checked> Cameras</label></div></div>
  </section>
@@ -396,6 +404,7 @@ async function live(rev){
      if(data)stations(data)
      else{
        stamp()
+       $('#windStatus').textContent='No recent wind reports available.'
        $('#featured').innerHTML=external(windAlert,'La Cumbre · WindAlert SCE-3456','pill')
        markers.forEach(m=>m.remove());markers=[];windData=[]
      }
@@ -755,4 +764,3 @@ window.addEventListener('hashchange',()=>{window.scrollTo(0,0);render()})
 let last=Date.now()
 setInterval(()=>{if(!document.hidden&&Date.now()-last>1200000&&tab!=='live'&&tab!=='flights'){last=Date.now();refresh()}},60000)
 render()
-

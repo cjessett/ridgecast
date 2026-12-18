@@ -1,3 +1,4 @@
+import {iemURL,iemReadings,mergeStations} from './wind.js'
 import {SITES,MODELS,getWeather,messages} from './weather.js'
 const valid=Number.isFinite
 const cameraRoot='https://cameras.alertcalifornia.org/public-camera-data/'
@@ -114,23 +115,12 @@ async function directTalker(id){
  return mesoObservation(id,await requestText(url,8500))
 }
 async function observations(site,env){
- const supplemental=['782SE','SE425']
- const extras=supplemental.map(id=>directTalker(id).catch(()=>null))
- const [regional,local]=await Promise.all([regionalStations(site,env).catch(()=>null),lapseStations().catch(()=>[])])
- const all=new Map((regional?.stations||[]).map(s=>[s.id,{...s,source:regional.source}]))
- for(const s of local){
-   const other=all.get(s.id)
-   if(other&&valid(other.speed)&&(!valid(s.speed)||Date.parse(other.at)>Date.parse(s.at))){
-     all.set(s.id,{...other,name:s.name,lapse:true,lat:s.lat,lon:s.lon,temp:other.temp??s.temp,tempAt:valid(other.temp)?other.at:s.tempAt})
-   }else{
-     if(!valid(s.temp)&&valid(other?.temp)){s.temp=other.temp;s.tempAt=other.at}
-     all.set(s.id,s)
-   }
- }
- const direct=await Promise.all(extras)
- const missing=Object.keys(talkers).filter(id=>!supplemental.includes(id)&&!valid(all.get(id)?.speed))
- direct.push(...await Promise.all(missing.map(id=>directTalker(id).catch(()=>null))))
- for(const s of direct)if(s)all.set(s.id,{...s,lapse:!!all.get(s.id)?.lapse})
+ const [regional,local,direct]=await Promise.all([
+   regionalStations(site,env).catch(()=>null),lapseStations().catch(()=>[]),
+   Promise.all(Object.keys(lapseLocations).map(id=>directTalker(id).catch(()=>null)))
+ ])
+ const rows=mergeStations([local,direct.filter(Boolean),(regional?.stations||[]).map(s=>({...s,source:regional.source}))])
+ const all=new Map(rows.map(s=>[s.id,s]))
  for(const [id,[spot,name,alias]] of Object.entries(talkers)){
    const [lat,lon]=lapseLocations[id]
    const s=all.get(id)||{id,lat,lon,source:'No current observation'}
@@ -153,20 +143,15 @@ async function regionalStations(site,env){
   }catch{}
  }
  const nearby=s=>valid(s.lat)&&valid(s.lon)&&Math.hypot((s.lon-lon)*.83,s.lat-lat)<.51
- const recent=at=>Date.now()-Date.parse(at)<10800000&&Date.now()-Date.parse(at)>-600000
  const fromKt=n=>valid(n)&&n>=0?n*1.15077945:null
  try{
-   const {data}=await readJSON('https://mesonet.agron.iastate.edu/api/1/currents.json?wfo=LOX&minutes=180')
-   for(const s of data){
-    if(!nearby(s)||!recent(s.utc_valid)||fromKt(s.sknt)===null)continue
-    out.push({id:s.network==='CA_ASOS'?'K'+s.station:s.station,name:s.name,lat:s.lat,lon:s.lon,temp:s.tmpf,speed:fromKt(s.sknt),deg:s.drct,gust:fromKt(s.gust),at:s.utc_valid})
-   }
+   out.push(...mergeStations([iemReadings(await readJSON(iemURL),site)]).filter(s=>valid(s.speed)))
    if(out.length)return {stations:out,source:'Iowa Environmental Mesonet'}
  }catch{}
  const metars=await readJSON('https://aviationweather.gov/api/data/metar?bbox=34,-120.2,35,-118.7&format=json')
  for(const s of metars){
    const at=new Date(s.obsTime*1000).toISOString()
-   if(!nearby(s)||!recent(at)||fromKt(s.wspd)===null)continue
+   if(!nearby(s)||Date.now()-Date.parse(at)>=10800000||fromKt(s.wspd)===null)continue
    out.push({id:s.icaoId,name:s.name,lat:s.lat,lon:s.lon,temp:fahrenheit(s.temp),speed:fromKt(s.wspd),deg:s.wdir,gust:fromKt(s.wgst),at})
  }
  if(!out.length)throw Error('No observations')

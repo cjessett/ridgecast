@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { mergeStations } from '../src/wind.js'
 import { SITES } from '../src/weather.js'
 import worker, { lapseLocations } from '../src/server.js'
 
@@ -34,17 +35,12 @@ for(const [i,name] of ['cams','video','report'].entries()){
 }
 if(!extras[0])console.warn('Keeping previous camera metadata')
 for(const [i,site] of keys.entries()){
- const rows=new Map((regional[i]?.stations||[]).map(s=>[s.id,s]))
- for(const id of ids){
+ const known=ids.map(id=>{
   const [lat,lon,name]=lapseLocations[id]
-  const s=rows.get(id)||{id,lat,lon,name,source:'No current observation'}
-  const obs=byId.get(id)
-  if(obs&&(!Number.isFinite(s.speed)||!s.at||Date.parse(obs.at)>=Date.parse(s.at))){
-   const tempAt=obs.temp!=null?obs.at:s.tempAt||s.at
-   rows.set(id,{...s,...obs,temp:obs.temp??s.temp,tempAt})
-  }else rows.set(id,s)
- }
- const stations=[...rows.values()]
+  return {id,lat,lon,name,lapse:true}
+ })
+ const stations=mergeStations([known,regional[i]?.stations||[],direct])
+ const rows=new Map(stations.map(s=>[s.id,s]))
  const measured=stations.filter(s=>Number.isFinite(s.speed))
  console.log('SNAPSHOT',site,measured.length,'reporting',direct.length,'MADIS')
  if(!i)for(const id of ids){
