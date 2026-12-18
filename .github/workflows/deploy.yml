@@ -1,56 +1,45 @@
-name: Ridgecast
+name: Ridgecast Pages
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '2-59/5 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: ridgecast-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
-  check:
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: npm test && npm run build && npm run validate
-  publish:
-    needs: check
-    if: >-
-      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') ||
-      (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
+      - run: npm test && python3 -m unittest discover -s test && npm run build && npm run validate
+      - name: Collect live observations and build static site
+        if: github.event_name != 'pull_request'
+        run: node scripts/pages.mjs
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: public
+          retention-days: 1
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    environment: ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      - name: Check Cloudflare configuration
-        id: config
-        env:
-          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if [[ -n "$TOKEN" && -n "$ACCOUNT" ]]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::Cloudflare deployment skipped. Configure both Actions secrets."
-            echo "Deployment skipped. Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Actions secrets." >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - uses: cloudflare/wrangler-action@v3
-        if: steps.config.outputs.ready == 'true'
-        id: release
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: ${{ github.event_name == 'pull_request' && 'versions upload' || 'deploy' }}
-      - name: Show deployment
-        if: steps.config.outputs.ready == 'true'
-        env:
-          URL: ${{ steps.release.outputs.deployment-url }}
-        run: echo "Ridgecast $URL" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish Ridgecast
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -60,11 +60,27 @@ async function json(url){
  if(!r.ok)throw Error('Unavailable')
  return r.json()
 }
+const staticSite=document.documentElement.hasAttribute('data-pages')
+async function loadSnapshot(kind,model){
+ if(kind==='weather')return getWeather(site,model,json)
+ const file=kind==='wind'?'wind-'+key:kind
+ const data=await json('./data/'+file+'.json?v='+Math.floor(Date.now()/120000))
+ if(kind==='report'&&Date.now()-data.generatedAt>3600000)return getReport(json).catch(()=>data)
+ if(kind==='wind'){
+  const recent=iso=>{const age=Date.now()-Date.parse(iso);return age>=-600000&&age<10800000}
+  for(const s of data.stations){
+   if(!recent(s.tempAt||s.at))s.temp=null
+   if(!recent(s.at))s.speed=s.gust=s.deg=null
+  }
+  if(!data.stations.some(s=>valid(s.speed)))throw Error('No recent readings')
+ }
+ return data
+}
 function load(kind,model='blend'){
  const route='/api/'+kind+(['report','video'].includes(kind)?'':'/'+key+'/'+model)+(kind==='weather'?'?v=3':'')
  if(!memo.has(route)){
-   const req=json(route).catch(async err=>{
-     if(kind==='weather')return getWeather(site,model,json)
+   const req=(staticSite?loadSnapshot(kind,model):json(route)).catch(async err=>{
+     if(kind==='weather'&&!staticSite)return getWeather(site,model,json)
      if(kind==='report')return getReport(json)
      throw err
    }).catch(e=>{memo.delete(route);throw e})
@@ -267,8 +283,8 @@ function stations(data){
  windData=rows
  const lc=rows.find(s=>s.id==='783SE'&&s.at)
  $('#featured').innerHTML=`<button data-focus="783SE" class="focus" ${lc?'':'disabled'}><span><strong>La Cumbre</strong><small>783SE · SCE-3456</small></span>${lc?`<span>${wind([lc.speed,lc.deg])}<small>${valid(lc.gust)?'Gust '+speed(lc.gust)+' '+unit:'Wind · '+unit}</small></span><b>${tempWithTime(lc)}</b><small>${dated(lc.at,true)}</small>`:'<small>Observation unavailable</small>'}</button>${external(windAlert,'WindAlert','pill')}`
- const sources=[data.localCount?data.localCount+' from SB Live Lapse':'SB Live Lapse unavailable',data.regional,rows.some(s=>s.source==='MesoWest')?'MesoWest':null].filter(Boolean).join(' · ')
- $('#stationList').innerHTML='<div class="hint">'+rows.length+' stations · '+esc(sources)+' · '+unit+' · Gray markers indicate observations over 90 minutes old. A dash means no reading.</div>'+rows.map((s,i)=>`<button class="station" data-station="${i}"><span>${esc(s.name)}<small>${s.alias?esc(s.alias)+' · ':''}${esc(s.id)} · ${(distance(s)*69).toFixed(1)} mi · ${esc(s.source)}</small></span><b>${tempWithTime(s)}</b>${wind([s.speed,s.deg])}<small class="gust">Gust ${valid(s.gust)?speed(s.gust):'—'}</small><small>${dated(s.at,true)||'Time unavailable'}</small></button>`).join('')
+ const sources=data.generatedAt?[...new Set(rows.filter(s=>valid(s.speed)).map(s=>s.source))].join(' · '):[data.localCount?data.localCount+' from SB Live Lapse':'SB Live Lapse unavailable',data.regional,rows.some(s=>s.source==='MesoWest')?'MesoWest':null].filter(Boolean).join(' · ')
+ $('#stationList').innerHTML='<div class="hint">'+rows.length+' stations · '+(data.generatedAt?'Snapshot '+dated(data.generatedAt,true)+' · ':'')+esc(sources)+' · '+unit+' · Gray markers indicate observations over 90 minutes old. A dash means no reading.</div>'+rows.map((s,i)=>`<button class="station" data-station="${i}"><span>${esc(s.name)}<small>${s.alias?esc(s.alias)+' · ':''}${esc(s.id)} · ${(distance(s)*69).toFixed(1)} mi · ${esc(s.source)}</small></span><b>${tempWithTime(s)}</b>${wind([s.speed,s.deg])}<small class="gust">Gust ${valid(s.gust)?speed(s.gust):'—'}</small><small>${dated(s.at,true)||'Time unavailable'}</small></button>`).join('')
  const latest=Math.max(...rows.map(s=>Date.parse(s.at)).filter(valid))
  stamp(valid(latest)?latest:null)
  if(!map)return
@@ -299,8 +315,8 @@ function cameraPanel(id,scroll=false){
  const panel=$('#cameras')
  const menu='<select id="camSelect" aria-label="Select camera" class="pill">'+camData.map(cam=>'<option value="'+esc(cam.id)+'" '+(cam.id===c.id?'selected':'')+'>'+esc(cam.name)+'</option>').join('')+'</select>'
  const beside=camData.filter(x=>x.id!==c.id&&Math.hypot(x.lat-c.lat,x.lon-c.lon)<.001)
- panel.innerHTML=`<div class="bar">${menu}<div class="group">${beside.map(v=>'<button class="pill" data-camera="'+esc(v.id)+'">'+esc(v.name)+'</button>').join('')}<small>${dated(c.at)||'Frame time unavailable'}</small></div></div>
- <a href="${esc(c.url)}" target="_blank" rel="noopener" class="photo"><img alt="${esc(c.name)} · latest camera frame" src="${esc(c.url)}?v=${Number(c.at)||Math.floor(Date.now()/60000)}"></a>`
+ panel.innerHTML=`<div class="bar">${menu}<div class="group">${beside.map(v=>'<button class="pill" data-camera="'+esc(v.id)+'">'+esc(v.name)+'</button>').join('')}<small>${(staticSite?'Camera metadata '+dated(c.at):dated(c.at))||'Frame time unavailable'}</small></div></div>
+ <a href="${esc(c.url)}" target="_blank" rel="noopener" class="photo"><img alt="${esc(c.name)} · latest camera frame" src="${esc(c.url)}?v=${staticSite?Math.floor(Date.now()/60000):Number(c.at)||Math.floor(Date.now()/60000)}"></a>`
  const img=panel.querySelector('img')
  img.onerror=()=>{img.onerror=()=>{panel.querySelector('.photo').textContent='Frame unavailable · Open camera image'};img.src=c.url}
  for(const pin of camMarkers)pin.getElement()?.classList.toggle('selected',pin.camId===currentCam)
