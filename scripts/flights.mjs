@@ -50,7 +50,7 @@ async function update(){
  const key=process.env.XCONTEST_KEY
  if(!key)throw Error('Missing XCONTEST_KEY')
  const request=async url=>{
-   await delay(1200)
+   await delay(archiveOnly?3000:1200)
    const res=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(16000)})
    if(!res.ok)throw Error('HTTP '+res.status)
    return res.json()
@@ -63,7 +63,10 @@ async function update(){
  const days=Array.from({length:7},(_,i)=>dateKey(new Date(noon-i*86400000)))
  const out={days:{},status:key?'ready':'links',retryAfter:previous.retryAfter||0}
  for(const date of days)if(previous.days?.[date])out.days[date]=previous.days[date]
- if(archiveOnly&&previous.status)out.status=previous.status
+ if(archiveOnly){
+  out.days=previous.days||{}
+  out.status=previous.status||'ready'
+ }
  if(!archiveOnly&&Date.now()>=out.retryAfter){
   out.retryAfter=0
   for(const date of days){

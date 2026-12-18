@@ -5,17 +5,17 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/archive.yml', 'scripts/history.mjs']
+    paths: ['.github/workflows/archive.yml', 'scripts/history.mjs', 'scripts/backfill.mjs']
 permissions:
   contents: write
 concurrency:
-  group: ridgecast-data
+  group: ridgecast-archive
   cancel-in-progress: false
 jobs:
   backfill:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 7
+    timeout-minutes: 195
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -23,11 +23,8 @@ jobs:
           node-version: 22
       - id: prepare
         run: bash scripts/data-checkout.sh
-      - name: Backfill missing months
+      - name: Resume and publish historical batches
         if: steps.prepare.outputs.seed == 'false'
         env:
           XCONTEST_KEY: ${{ secrets.XCONTEST_KEY }}
-        run: node scripts/flights.mjs --archive
-      - name: Publish archive
-        if: steps.prepare.outputs.seed == 'false'
-        run: bash scripts/data-publish.sh archive
+        run: node scripts/backfill.mjs

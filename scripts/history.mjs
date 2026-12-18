@@ -65,7 +65,7 @@ export async function history(week,previous,readDay,readMonth,normalize,archiveO
  let cursor=end
  const seek=()=>{while(cursor>=earliest&&db.days[cursor])cursor=shift(cursor,-1)}
  seek()
- if(archiveOnly&&week.status==='ready'&&cursor>=earliest&&Date.now()>=(db.retryAfter||0)){
+ if(archiveOnly&&cursor>=earliest&&Date.now()>=Math.max(week.retryAfter||0,db.retryAfter||0)){
   // Bound historical requests independently of the live refresh.
   const deadline=Date.now()+150000
   try{
@@ -114,7 +114,7 @@ export async function history(week,previous,readDay,readMonth,normalize,archiveO
   writeFileSync('public/data/history-'+year+'.json',content)
  }
  const dates=Object.keys(db.days).sort()
- week.archive={first:dates[0],years:Object.keys(years),versions,videos:db.videos,retryAfter:db.retryAfter,dailyMonth:db.dailyMonth,complete:cursor<earliest}
+ week.archive={first:dates[0],next:cursor<earliest?null:cursor,years:Object.keys(years),versions,videos:db.videos,retryAfter:db.retryAfter,dailyMonth:db.dailyMonth,complete:cursor<earliest}
  console.log('Archive coverage',dates.length,'days',dates[0],dates.at(-1),Object.keys(db.videos).length,'videos')
 
 }
