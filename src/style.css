@@ -24,11 +24,16 @@ header{border-bottom:1px solid var(--line);background:#0d1622}
 #units{min-width:61px}
 .busy svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.hero{position:relative;overflow:hidden;border-radius:18px;margin-top:12px;isolation:isolate;min-height:clamp(162px,17vw,204px);display:flex;align-items:center;background:#142032}
-.scene{position:absolute;width:71%;height:100%;right:0;top:0;z-index:-2;object-fit:cover;object-position:center 14%}
-.hero:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#102137 29%,#102137b3 35%,transparent 51%);z-index:-1}
+.hero{position:relative;overflow:hidden;border-radius:18px;margin-top:12px;isolation:isolate;min-height:162px;display:flex;align-items:center;background:#142032}
+.scene{position:absolute;width:74%;height:100%;right:0;top:0;z-index:-2;object-fit:cover;object-position:center 13.2%}
+.hero:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#102137 26%,#102137a8 38%,transparent 54%);z-index:-1}
 .title{text-shadow:0 1px 6px #091e37}
 .title{padding:22px 3.2%}
+@media(min-width:901px){
+ .hero:not([data-preview]){aspect-ratio:2048/445;border-radius:6px}
+ .hero:not([data-preview]) .title{padding:5.05% 3.12% 0}
+ .hero:not([data-preview]) h1{font-size:clamp(2rem,4.05vw,3.18rem);letter-spacing:-.048em}
+}
 .kicker{font-size:.78rem;letter-spacing:2.1px;font-weight:700;color:var(--accent)}
 h1{font-size:clamp(2rem,4vw,3.25rem);line-height:1.15;margin:7px 0 13px;letter-spacing:-1.8px}
 #meta{gap:14px;color:#e1e8f4;font-size:.97rem}
