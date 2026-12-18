@@ -103,7 +103,7 @@ function dated(value,short=false){
 }
 setInterval(()=>document.querySelectorAll('[data-age]').forEach(node=>node.textContent=age(+node.dataset.age)),30000)
 function stamp(at){
- $('#stamp').innerHTML=at?(tab==='live'?'Latest observation ':'Fetched ')+dated(at,true):''
+ $('#stamp').innerHTML=at?(tab==='live'?'Latest observation ':tab==='flights'?'XContest checked ':'Fetched ')+dated(at,true):''
  $('#refresh').classList.remove('busy')
 }
 function currentDates(){
@@ -418,7 +418,7 @@ function flightResults(records){
   <span aria-label="Points ${metric(f.points)}">${metric(f.points,' pts')}</span>
  </a>`).join('')
 }
-function showFlights(){
+function showFlights(expanded=null){
  const all=Object.keys(launchCodes),sites=launchFilter==='All'?all:[launchFilter]
  const start=Date.parse(dateKey()+'T12:00Z')
  const dates=Array.from({length:7},(_,i)=>dateKey(new Date(start-i*86400000)))
@@ -439,17 +439,24 @@ function showFlights(){
   const checked=dayData?'<small>Checked '+dated(dayData.checked,true)+'</small>':''
   const detail='<div class="flight-sources">'+checked+'<div class="group">'+links+'</div></div>'+flightResults(records)
   if(flightRange==='day')return '<div class="flight-day">'+heading+'</div>'+detail
-  return '<details class="flight-group"'+(date===newest?' open':'')+'><summary class="flight-day">'+heading+icon('down',18)+'</summary>'+detail+'</details>'
+  const open=expanded?expanded.has(date):date===newest
+  return '<details class="flight-group" data-date="'+date+'"'+(open?' open':'')+'><summary class="flight-day">'+heading+icon('down',18)+'</summary>'+detail+'</details>'
  }).join('')
  $('#view').innerHTML='<section class="panel">'+titlebar('flights','Recent flights','<div>'+selector+controls+'</div>')+days+'<div class="hint">'+note+'</div>'+rows+'</section>'
- stamp()
+ const checked=Math.max(...Object.values(flightData.days).map(d=>d.checked).filter(valid))
+ stamp(valid(checked)?checked:null)
 }
-async function flights(rev){
- $('#view').innerHTML=waitPanel('flightResults',titlebar('flights','Recent flights'))
+async function flights(rev,background=false){
+ if(!background)$('#view').innerHTML=waitPanel('flightResults',titlebar('flights','Recent flights'))
  const data=staticSite?await json('./data/flights.json?v='+Math.floor(Date.now()/300000)).catch(()=>null):null
  if(rev!==revision)return
- flightData=data||{days:{},status:'links'}
- showFlights()
+ const expanded=background?new Set([...document.querySelectorAll('.flight-group[open]')].map(d=>d.dataset.date)):null
+ const oldDay=flightData?.days[dateKey()]
+ flightData=data||(flightData?{...flightData,status:'unavailable'}:{days:{},status:'links'})
+ const matches=d=>d?.flights.some(f=>launchFilter==='All'||launchFilter===f.launch)
+ const newFlightDay=!matches(oldDay)&&matches(flightData.days[dateKey()])
+ showFlights(newFlightDay?null:expanded)
+ if(staticSite)timer=setTimeout(()=>flights(rev,true),300000)
 }
 function render(){
  const rev=++revision
@@ -525,5 +532,5 @@ document.addEventListener('change',e=>{
  if(e.target.id==='altitude'){altitude=+e.target.value;compareRows()}if(e.target.id==='hour'){hour=+e.target.value;load('weather').then(d=>{if(tab==='overview'){const x=$('#weekDays').scrollLeft;$('#main').innerHTML=week(d);bindSlider('weekDays',x)}})}})
 window.addEventListener('hashchange',()=>{window.scrollTo(0,0);render()})
 let last=Date.now()
-setInterval(()=>{if(!document.hidden&&Date.now()-last>1200000&&tab!=='live'){last=Date.now();refresh()}},60000)
+setInterval(()=>{if(!document.hidden&&Date.now()-last>1200000&&tab!=='live'&&tab!=='flights'){last=Date.now();refresh()}},60000)
 render()

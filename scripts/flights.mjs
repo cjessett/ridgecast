@@ -49,8 +49,8 @@ async function update(){
  const out={days:{},status:key?'ready':'links',retryAfter:previous.retryAfter||0}
  for(const date of days)if(previous.days?.[date])out.days[date]=previous.days[date]
  if(key&&Date.now()>=out.retryAfter){
-  for(const [i,date] of days.entries()){
-   if(out.days[date]?.version===2&&Date.now()-out.days[date].checked<(i<2?3:24)*3600000)continue
+  out.retryAfter=0
+  for(const date of days){
    try{
     const flights=await dayFlights(date,async(d,start)=>{
      await delay(1200)
@@ -64,7 +64,9 @@ async function update(){
     const reason=/^(HTTP [0-9]{3}|API rejected the request|Unavailable|Incomplete day)$/.test(error.message)?error.message:error.name
     console.warn('XContest unavailable',reason,'Retaining previous results and stopping requests.')
 
-    out.retryAfter=Date.now()+12*3600000
+    // A transient timeout may recover on the next run. Respect refusals and rate limits.
+    if(/^(HTTP (401|403|429)|API rejected the request)$/.test(reason))out.retryAfter=Date.now()+12*3600000
+    out.status='unavailable'
     break
    }
   }
