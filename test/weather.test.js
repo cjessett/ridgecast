@@ -33,7 +33,7 @@ test('each site and model requests the intended points, units, timezone',()=>{
   assert.equal(q.get('models'),name)
   assert.equal(q.get('timezone'),'America/Los_Angeles')
   assert.equal(q.get('wind_speed_unit'),'mph')
-  assert.equal(q.get('latitude').split(',').length,site.low?2:1)
+  assert.equal(q.get('latitude').split(',').length,site.low?3:2)
   assert.equal(q.has('daily'),key==='blend')
  }
 })
@@ -73,9 +73,9 @@ test('hourly opens 8 through 18 inclusive and full day stays on the selected dat
  assert.deepEqual(hoursForDay(rows,'2026-12-18',true),rows.slice(24))
 })
 test('changing altitude preserves surface values and estimated tops despite gaps',()=>{
- const samples=[{winds:[[2,90],[9,350]],top:0,gust:12,temp:57},{winds:[null,[13,10]],top:6500,gust:20,temp:65},undefined]
+ const samples=[{winds:[[2,90],[9,350]],top:0,gust:12,townTemp:72,temp:57},{winds:[null,[13,10]],top:6500,gust:20,townTemp:76,temp:65},undefined]
  const aloft=forecastMetrics(samples,1,4000)
- assert.deepEqual(aloft,{speed:11,direction:0,gust:16,temp:61,top:5250,counts:{speed:2,direction:2,gust:2,temp:2,top:2}})
+ assert.deepEqual(aloft,{speed:11,direction:0,gust:16,temp:61,townTemp:74,top:5250,counts:{speed:2,direction:2,gust:2,temp:2,townTemp:2,top:2}})
  const surface=forecastMetrics(samples,0,4000)
  assert.equal(surface.speed,2)
  assert.equal(surface.direction,90)
@@ -91,4 +91,14 @@ test('all models request surface gusts and temperature including fallback reques
 import {discussionSections} from '../src/weather.js'
 test('split adjacent outlooks and exclude alerts and footer text',()=>{
  assert.deepEqual(discussionSections('AFDLOX\r\n.SHORT TERM (THU-SUN)...17/845 PM.\r\nWarm.\r\n.LONG TERM (MON-THU)...\nCold.\n&&\n.AVIATION...\nClear.\n&&\n.LOX WATCHES/WARNINGS/ADVISORIES...\nAlerts\n$$\nFooter'),{'Short Term':'Warm.','Long Term':'Cold.',Aviation:'Clear.'})
+})
+
+test('town temperatures stay separate from launch and wind samples',()=>{
+ const point=t=>({hourly:{time:['2026-12-17T12:00'],temperature_2m:[t]},daily:{time:['2026-12-17'],temperature_2m_max:[t],temperature_2m_min:[t-10],weather_code:[0]}})
+ for(const site of Object.values(SITES)){
+  const points=site.low?[point(55),point(60)]:[point(55)]
+  assert.equal(normalize(points,site).rows[0].townTemp,null)
+  const {days:[d],rows:[r]}=normalize([...points,point(71)],site)
+  assert.deepEqual([d.hi,d.townHi,d.townLo,r.temp,r.townTemp],[55,71,61,55,71])
+ }
 })

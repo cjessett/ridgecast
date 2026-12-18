@@ -143,7 +143,7 @@ function week(data){
   const [image,desc]=wx(d.code)
   return `<th><button data-detail="${i}" title="View hourly forecast">${'<strong>'+(d.date===dateKey()?'Today':new Date(d.date+'T12:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:zone}))+'</strong>'}<small>${new Date(d.date+'T12:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:zone})}</small>${image}<small>${desc}</small></button></th>`
  }).join('')
- return titlebar('calendar','7-day forecast',controls)+`<div class="scroll day-scroll" id="weekDays" tabindex="0" role="region" aria-label="Daily forecast"><table class="week" aria-label="Seven-day forecast including winds in ${unit}"><tbody><tr><th>Conditions</th>${header}</tr>${row('High / Low',d=>`<span class="temp">${num(d.hi,'°')}<span class="lo">${num(d.lo,'°')}</span></span>`)}${row('Rain chance',d=>`<span class="rain">${icon('rain',15)}${num(d.rain,'%')}</span>`)}${labels.map((name,j)=>row(name,(_,i)=>wind(times[i]?.winds[j]))).join('')}</tbody></table></div>`+legend()
+ return titlebar('calendar','7-day forecast',controls)+`<div class="scroll day-scroll" id="weekDays" tabindex="0" role="region" aria-label="Daily forecast"><table class="week" aria-label="Seven-day forecast including winds in ${unit}"><tbody><tr><th>Conditions</th>${header}</tr>${row(site.town.name+'<br>High / Low',d=>`<span class="temp">${num(d.townHi,'°')}<span class="lo">${num(d.townLo,'°')}</span></span>`)}${row('Rain chance',d=>`<span class="rain">${icon('rain',15)}${num(d.rain,'%')}</span>`)}${labels.map((name,j)=>row(name,(_,i)=>wind(times[i]?.winds[j]))).join('')}</tbody></table></div>`+legend()
 }
 function hourly(data){
  const dates=data.days.map(d=>d.date)
@@ -154,7 +154,7 @@ function hourly(data){
  const current=r=>dates[day]===dateKey()&&hourOf(r)===now?'current':''
  const row=(name,fn)=>`<tr><td>${name}</td>${rows.map(r=>`<td class="${current(r)}">${fn(r)}</td>`).join('')}</tr>`
  const d=data.days[day]
- return titlebar('hourly','Hourly forecast',`<div><small>${displayDate(d.date,true)} · ${num(d.hi,'°')} / ${num(d.lo,'°')} · ${unit}</small>${range}</div>`)+dayButtons(dates)+`<div class="scroll" id="hours"><table class="hourly"><tr><th>Time · PT</th>${rows.map(r=>`<th class="${current(r)}">${clock(+hourOf(r))}${wx(r.code,r.day,32)[0]}</th>`).join('')}</tr>${row('Temp · °F',r=>'<b>'+num(r.temp,'°')+'</b>')}${row('Rain',r=>'<span class="rain">'+num(r.rain,'%')+'</span>')}${row('Cloud cover',r=>num(r.cloud,'%'))}${row('Gusts',r=>valid(r.gust)?speed(r.gust):'—')}${labels.map((l,i)=>row(l,r=>wind(r.winds[i]))).reverse().join('')}</table></div>`+legend()
+ return titlebar('hourly','Hourly forecast',`<div><small>${displayDate(d.date,true)} · Launch ${num(d.hi,'°')} / ${num(d.lo,'°')} · ${unit}</small>${range}</div>`)+dayButtons(dates)+`<div class="scroll" id="hours"><table class="hourly"><tr><th>Time · PT</th>${rows.map(r=>`<th class="${current(r)}">${clock(+hourOf(r))}${wx(r.code,r.day,32)[0]}</th>`).join('')}</tr>${row(site.town.name+' · °F',r=>num(r.townTemp,'°'))}${row('Launch · °F',r=>'<b>'+num(r.temp,'°')+'</b>')}${row('Rain',r=>'<span class="rain">'+num(r.rain,'%')+'</span>')}${row('Cloud cover',r=>num(r.cloud,'%'))}${row('Gusts',r=>valid(r.gust)?speed(r.gust):'—')}${labels.map((l,i)=>row(l,r=>wind(r.winds[i]))).reverse().join('')}</table></div>`+legend()
 }
 function showReport(r){
  const list=r.items.length?r.items.flatMap(s=>r.label==='Synopsis'?s.split(/(?<=[.!?]) +(?=[A-Z])/):[s]):[r.body.split(/\n\s*\n/).find(s=>s.length>125)||'See the full discussion below.']
@@ -194,7 +194,7 @@ function metricValue(k,m){
  const v=m[k]
  if(k==='direction'&&valid(m.speed))return m.speed<.5?'Calm':`<span class="center">${pointer(v)}${bearing(v)}</span>`
  if(!valid(v))return '—'
- if(k==='temp')return num(v,'°')
+ if(k==='temp'||k==='townTemp')return num(v,'°')
  if(k==='top')return v<=site.feet?'Stable':(Math.round(v/100)*100).toLocaleString('en-US')
  return speed(v)
 }
@@ -202,12 +202,12 @@ function tint(k,m){
  const v=k==='direction'?m.speed:m[k]
  if(!valid(v))return ''
  if(k==='top')return v<=site.feet?'':v<site.feet+2000?'low-lift':'high-lift'
- if(k==='temp')return v<50?'cool':v<70?'mild':'warm'
+ if(k==='temp'||k==='townTemp')return v<50?'cool':v<70?'mild':'warm'
  return v<5?'light':v<12?'breeze':v<20?'brisk':'fast'
 }
 function compareRows(){
  const ready=modelNames.every(n=>n in forecasts)
- const metrics=[['speed','Speed',unit],['direction','Direction',''],['gust','Gust', 'surface'],['temp','Temp','surface °F'],['top','Thermal top','ft MSL']]
+ const metrics=[['speed','Speed',unit],['direction','Direction',''],['gust','Gust', 'surface'],['townTemp',site.town.name,'town °F'],['temp','Launch','temp °F'],['top','Thermal top','ft MSL']]
  const groups=modelView==='All models'?['Median',...modelNames]:[modelView]
  $('#matrix').innerHTML=groups.map(n=>{
   const isMedian=n==='Median'

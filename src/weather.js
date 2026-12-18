@@ -1,20 +1,21 @@
 export const launchCodes={'EJ Bowl':'MzA3MA.i-Dv49EdvLvP',VOR:'NTM3Ng.MUwwVm8qOWcG',Skyport:'MjAxMw.NLNIO60jT8y_',Nuthouse:'Mzk3NA.nyJCEVt1_2_F'}
+const ojaiTown={name:'Ojai',loc:[34.4488,-119.2429],meters:228}
 export const SITES={
- sb:{name:'Santa Barbara',peak:'La Cumbre Peak',feet:3997,loc:[34.4944,-119.7125],low:[34.450,-119.714],valley:'Santa Barbara foothills',levels:[3000,5000]},
- ojai:{name:'Ojai',peak:'Nuthouse',feet:1719,loc:[34.486,-119.291],levels:[3000,5000]},
- pine:{name:'Pine Mountain',peak:'South launch',feet:7000,loc:[34.636,-119.306],low:[34.561,-119.167],valley:'Piedra Blanca',levels:[5000,6500,8000]}
+ sb:{town:{name:'Santa Barbara',loc:[34.4208,-119.6982],meters:15},name:'Santa Barbara',peak:'La Cumbre Peak',feet:3997,loc:[34.4944,-119.7125],low:[34.450,-119.714],valley:'Santa Barbara foothills',levels:[3000,5000]},
+ ojai:{town:ojaiTown,name:'Ojai',peak:'Nuthouse',feet:1719,loc:[34.486,-119.291],levels:[3000,5000]},
+ pine:{town:ojaiTown,name:'Pine Mountain',peak:'South launch',feet:7000,loc:[34.636,-119.306],low:[34.561,-119.167],valley:'Piedra Blanca',levels:[5000,6500,8000]}
 }
 export const MODELS={blend:'best_match',RRFS:'ncep_rrfs_conus',HRRR:'ncep_hrrr_conus',ECMWF:'ecmwf_ifs025',GFS:'ncep_gfs_global'}
 const zone='America/Los_Angeles'
 const valid=Number.isFinite
 const levels=[1000,925,900,850,800,750,700]
 export function weatherURL(site,model,basic=false,thermal=true){
- const points=site.low&&!basic?[site.loc,site.low]:[site.loc]
+ const points=[site.loc,...(site.low?[site.low]:[]),site.town.loc]
  const extra=['weather_code','precipitation_probability','cloud_cover','is_day']
  const aloft=levels.flatMap(p=>['wind_speed','wind_direction','geopotential_height'].map(k=>k+'_'+p+'hPa'))
  const sounding=thermal&&model!=='blend'&&!basic?['dew_point_2m',...profileLevels.flatMap(p=>['temperature_'+p+'hPa',...(!levels.includes(p)?['geopotential_height_'+p+'hPa']:[])])]:[]
  const hourly=['temperature_2m','wind_gusts_10m',...sounding,'wind_speed_10m','wind_direction_10m',...(model==='blend'?extra:[]),...(!basic?aloft:[])]
- const q=new URLSearchParams({latitude:points.map(p=>p[0]).join(','),longitude:points.map(p=>p[1]).join(','),elevation:points.map((p,i)=>i?(site.feet>6000?936:100):Math.round(site.feet*.3048)).join(','),timezone:zone,temperature_unit:'fahrenheit',wind_speed_unit:'mph',forecast_days:({RRFS:5,HRRR:3})[model]||7,models:MODELS[model],hourly:hourly.join(',')})
+ const q=new URLSearchParams({latitude:points.map(p=>p[0]).join(','),longitude:points.map(p=>p[1]).join(','),elevation:points.map((p,i)=>p===site.town.loc?site.town.meters:i?(site.feet>6000?936:100):Math.round(site.feet*.3048)).join(','),timezone:zone,temperature_unit:'fahrenheit',wind_speed_unit:'mph',forecast_days:({RRFS:5,HRRR:3})[model]||7,models:MODELS[model],hourly:hourly.join(',')})
  if(model==='blend')q.set('daily','temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,sunrise,sunset')
  return 'https://api.open-meteo.com/v1/forecast?'+q
 }
@@ -32,6 +33,8 @@ export function windAt(column,ft){
 }
 export function normalize(data,site){
  const [base,low]=Array.isArray(data)?data:[data]
+ const town=data[site.low?2:1]
+ const th=town?.hourly,td=town?.daily
  const h=base.hourly,d=base.daily
  if(!h?.time?.length)throw Error('No forecast')
  const rows=h.time.map((time,i)=>{
@@ -49,9 +52,9 @@ export function normalize(data,site){
      return windAt(column,ft)
    })
    const top=h.dew_point_2m?thermalTop(base.elevation,v('temperature_2m'),v('dew_point_2m'),profileLevels.map(p=>[v('geopotential_height_'+p+'hPa'),v('temperature_'+p+'hPa')])):null
-   return {time,top,winds:[valid(v('wind_speed_10m'))?[v('wind_speed_10m'),v('wind_direction_10m')]:null,...winds],temp:v('temperature_2m'),code:v('weather_code'),rain:v('precipitation_probability'),cloud:v('cloud_cover'),gust:v('wind_gusts_10m'),day:v('is_day')}
+   return {time,top,winds:[valid(v('wind_speed_10m'))?[v('wind_speed_10m'),v('wind_direction_10m')]:null,...winds],temp:v('temperature_2m'),townTemp:th?.time[i]===time?th.temperature_2m?.[i]:null,code:v('weather_code'),rain:v('precipitation_probability'),cloud:v('cloud_cover'),gust:v('wind_gusts_10m'),day:v('is_day')}
  })
- const days=d?.time.map((date,i)=>({date,hi:d.temperature_2m_max[i],lo:d.temperature_2m_min[i],code:d.weather_code[i],rain:d.precipitation_probability_max?.[i],rise:d.sunrise?.[i],set:d.sunset?.[i]}))
+ const days=d?.time.map((date,i)=>({date,townHi:td?.time[i]===date?td.temperature_2m_max?.[i]:null,townLo:td?.time[i]===date?td.temperature_2m_min?.[i]:null,hi:d.temperature_2m_max[i],lo:d.temperature_2m_min[i],code:d.weather_code[i],rain:d.precipitation_probability_max?.[i],rise:d.sunrise?.[i],set:d.sunset?.[i]}))
  return {days,rows,at:Date.now()}
 }
 export async function getWeather(site,model,read){
@@ -140,9 +143,9 @@ export function forecastMetrics(rows,altitude,feet){
  const winds=rows.map(r=>r?.winds[altitude]).filter(w=>valid(w?.[0]))
  const [speed,direction]=medianWind(winds)||[null,null]
  const values=k=>rows.map(r=>r?.[k]).filter(valid)
- const gust=values('gust'),temp=values('temp'),top=values('top').map(t=>t||feet)
- return {speed,direction,gust:median(gust),temp:median(temp),top:median(top),
-  counts:{speed:winds.length,direction:winds.filter(([s,d])=>s>=.5&&valid(d)).length,gust:gust.length,temp:temp.length,top:top.length}}
+ const gust=values('gust'),temp=values('temp'),townTemp=values('townTemp'),top=values('top').map(t=>t||feet)
+ return {speed,direction,gust:median(gust),temp:median(temp),townTemp:median(townTemp),top:median(top),
+  counts:{speed:winds.length,direction:winds.filter(([s,d])=>s>=.5&&valid(d)).length,gust:gust.length,temp:temp.length,townTemp:townTemp.length,top:top.length}}
 }
 
 export function discussionSections(body){
