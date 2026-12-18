@@ -3,7 +3,7 @@ const ojaiTown={name:'Ojai',loc:[34.4488,-119.2429],meters:228}
 export const SITES={
  sb:{town:{name:'Santa Barbara',loc:[34.4208,-119.6982],meters:15},name:'Santa Barbara',peak:'La Cumbre Peak',feet:3997,loc:[34.4944,-119.7125],low:[34.450,-119.714],valley:'Santa Barbara foothills',levels:[3000,5000]},
  ojai:{town:ojaiTown,name:'Ojai',peak:'Nuthouse',feet:1719,loc:[34.486,-119.291],levels:[3000,5000]},
- pine:{town:ojaiTown,name:'Pine Mountain',peak:'South launch',feet:7000,loc:[34.636,-119.306],low:[34.561,-119.167],valley:'Piedra Blanca',levels:[5000,6500,8000]}
+ pine:{town:{name:'LZ · 4,000 ft',loc:[34.561,-119.167],meters:1219.2},name:'Pine Mountain',peak:'South launch',feet:7000,loc:[34.636,-119.306],low:[34.561,-119.167],valley:'Piedra Blanca',levels:[5000,6500,8000]}
 }
 export const MODELS={blend:'best_match',RRFS:'ncep_rrfs_conus',HRRR:'ncep_hrrr_conus',ECMWF:'ecmwf_ifs025',GFS:'ncep_gfs_global'}
 const zone='America/Los_Angeles'

@@ -102,3 +102,10 @@ test('town temperatures stay separate from launch and wind samples',()=>{
   assert.deepEqual([d.hi,d.townHi,d.townLo,r.temp,r.townTemp],[55,71,61,55,71])
  }
 })
+
+test('Pine LZ uses 4000 ft independently of the valley wind point',()=>{
+ for(const basic of [true,false]){
+  const q=new URL(weatherURL(SITES.pine,'blend',basic)).searchParams
+  assert.equal(q.get('elevation'),'2134,936,1219.2')
+ }
+})

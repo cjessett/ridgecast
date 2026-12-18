@@ -207,7 +207,7 @@ function tint(k,m){
 }
 function compareRows(){
  const ready=modelNames.every(n=>n in forecasts)
- const metrics=[['speed','Speed',unit],['direction','Direction',''],['gust','Gust', 'surface'],['townTemp',site.town.name,'town °F'],['temp','Launch','temp °F'],['top','Thermal top','ft MSL']]
+ const metrics=[['speed','Speed',unit],['direction','Direction',''],['gust','Gust', 'surface'],['townTemp',site.town.name,'temp °F'],['temp','Launch','temp °F'],['top','Thermal top','ft MSL']]
  const groups=modelView==='All models'?['Median',...modelNames]:[modelView]
  $('#matrix').innerHTML=groups.map(n=>{
   const isMedian=n==='Median'
