@@ -1,0 +1,4 @@
+{
+  "name":"ridgecast-sb","type":"module","private":true,
+  "scripts":{"dev":"node scripts/dev.mjs","test":"node --test","build":"node scripts/bundle.mjs && bash scripts/build.sh","validate":"node scripts/validate-artifact.mjs"}
+}

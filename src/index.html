@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a111b">
+<title>Ridgecast · Paragliding weather</title>
+<style>/*styles*/</style>
+</head>
+<body>
+<header><div class="wrap line">
+<a class="brand" href="?site=sb" aria-label="Ridgecast home"><svg width="43" height="35" viewBox="0 0 48 36" fill="none"><path d="M1 26Q12 -5 46 7Q20 5 1 26" fill="#55e3ce"/><path d="m7 30 15-15 6 6 5-5 12 14-13-8-4 5-6-6Z" fill="#55e3ce"/></svg>Ridgecast</a>
+<div class="picker"><button id="sites" aria-expanded="false" aria-controls="choices"></button><div id="choices" hidden></div></div>
+<div class="right"><span id="stamp" aria-live="polite"></span><button id="refresh" title="Refresh data" aria-label="Refresh data"></button><button id="units" title="Switch wind units">mph</button></div>
+</div></header>
+<main class="wrap">
+<section class="hero"><img class="scene" src="/coast.webp" width="2048" height="1093" fetchpriority="high" alt=""><div class="title"><div class="kicker">PARAGLIDING FORECAST</div><h1></h1><div id="meta"></div></div></section>
+<nav aria-label="Weather views"></nav>
+<div id="view"></div>
+<footer><span>Pacific time · Elevations in ft MSL · Temperatures in °F</span><span>For planning only. Check conditions at launch and official aviation weather.</span>
+<a target="_blank" rel="noopener" href="https://open-meteo.com/">Weather data by Open-Meteo</a></footer>
+</main>
+<script>/*client*/</script>
+</body>
+</html>

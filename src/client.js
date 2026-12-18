@@ -1,0 +1,445 @@
+const $=selector=>document.querySelector(selector)
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const paths={
+ pin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ down:'m6 9 6 6 6-6',refresh:'M21 10A9 9 0 0 0 5 6L3 9m0-6v6h6M3 14a9 9 0 0 0 16 4l2-3m0 6v-6h-6',
+ mountain:'M2 19 10 4l5 9 3-5 5 11ZM7 10l3 2 3-2',
+ overview:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ hourly:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',
+ live:'M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 7a7 7 0 0 0 0 10m10 0a7 7 0 0 0 0-10M4 4a11 11 0 0 0 0 16m16 0a11 11 0 0 0 0-16',
+ forecast:'M2 8h10a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M4 16h9a3 3 0 1 1-3 3',
+ calendar:'M3 5h18v16H3zm0 5h18M8 3v4m8-4v4M7 14h2m3 0h2m-7 3h2m3 0h2',
+ rain:'M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13z',
+ report:'M5 2h10l5 5v15H5zM14 2v6h6M9 12h7m-7 4h7',
+ video:'M3 5h18v14H3zm7 4 5 3-5 3z',
+ info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.5',
+ camera:'M3 7h4l2-3h6l2 3h4v13H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+ plane:'M21 3 3 10l8 3 3 8Z'
+}
+function icon(key,n=18){return `<svg width="${n}" height="${n}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="${paths[key]}"/></svg>`}
+function wx(code,day=1,size=42){
+ if(!valid(code))return ['','—']
+ const label=code===0?(day?'Sunny':'Clear'):code===1?(day?'Mostly sunny':'Mostly clear'):code===2?'Partly cloudy':code===3?'Overcast':code<=48?'Fog':code<=57?'Drizzle':code<70?'Rain':code<80?'Snow':code<=82?'Showers':code<90?'Snow':'Storms'
+ const sun=day?`<circle cx="24" cy="24" r="11" fill="#ffbf4c"/><path stroke="#ffc650" stroke-width="3" stroke-linecap="round" d="M24 4v4m0 32v4M4 24h4m32 0h4M10 10l3 3m22 22 3 3M10 38l3-3m22-22 3-3"/>`:'<path fill="#f8e1ac" d="M30 5a20 20 0 1 0 13 28A19 19 0 0 1 30 5"/>'
+ const cloud='<path fill="#95b4d1" d="M12 38a9 9 0 0 1-1-18 13 13 0 0 1 25 3 8 8 0 1 1 2 16Z"/><path fill="#deebf8" d="M11 36a8 8 0 0 1 1-16 12 12 0 0 1 23 3 7 7 0 1 1 2 13Z"/>'
+ const precip=code>=95?'<path fill="#ffbf4c" d="m24 27-8 12h7l-3 9 13-14h-7l5-7Z"/>':code>48?'<path d="m14 35-3 6m14-6-4 9m14-9-3 6" stroke="#63baf8" stroke-width="3.4" stroke-linecap="round"/>':code>=45?'<path d="M8 36h31M14 42h19" stroke="#bfcada" stroke-width="3" stroke-linecap="round"/>':''
+ return [`<svg class="wx" width="${size}" height="${size}" viewBox="0 0 48 48" role="img" aria-label="${label}">${code<3?`<g transform="${code?'translate(1 0) scale(.72)':''}">${sun}</g>`:''}${code?`<g transform="${code===1?'translate(13 15) scale(.7)':code===2?'translate(6 8) scale(.88)':code>=45?'translate(0 -6)':''}">${cloud}</g>`:''}${precip}</svg>`,label]
+}
+const query=new URLSearchParams(location.search),key=Object.hasOwn(SITES,query.get('site'))?query.get('site'):'sb',site=SITES[key]
+const tabs=['Overview','Hourly','Live','Forecast']
+let tab,day=0,hour=12,unit=localStorage.getItem('windUnit')==='kt'?'kt':'mph',revision=0,map,markers=[],timer
+const dateKey=(d=new Date())=>d.toLocaleDateString('sv-SE',{timeZone:zone})
+const localTime=(d=new Date())=>d.toLocaleTimeString('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit'})
+const displayDate=(s,long=false)=>{const d=new Date(s+'T12:00Z');return long?d.toLocaleDateString('en-US',{timeZone:zone,weekday:'short',month:'short',day:'numeric'}):d.toLocaleDateString('en-US',{timeZone:zone,weekday:'short'})+' '+d.getUTCDate()}
+const displayStamp=iso=>new Date(typeof iso==='string'?iso.replace(/^(\d{4}-\d\d-\d\d) /,'$1T'):iso).toLocaleString('en-US',{timeZone:zone,month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
+const clock=h=>(h%12||12)+(h<12?' AM':' PM')
+const num=(n,s='')=>valid(n)?Math.round(n)+s:'—'
+const speed=n=>num(unit==='mph'?n:n/1.15077945)
+const ft=n=>n.toLocaleString('en-US')+' ft'
+const labels=['Surface',...site.levels.map(ft)]
+const severity=n=>n>=20?'strong':n>=12?'med':''
+const bearing=d=>valid(d)?'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split(' ')[Math.round(d/22.5)%16]:'VRB'
+const pointer=d=>valid(d)?`<svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" style="transform:rotate(${d+180}deg)"><path d="M10 1 18 18 10 14 2 18Z" fill="currentColor"/></svg>`:''
+function wind(w){
+ if(!w||!valid(w[0]))return '<small>—</small>'
+ const [s,d]=w
+ if(s<.5)return '<small>Calm</small>'
+ return `<span class="wind ${severity(s)}" title="${speed(s)} ${unit} from ${bearing(d)} ${num(d,'°')}">${pointer(d)}<b>${speed(s)}</b><small>${bearing(d)}</small></span>`
+}
+const levelNote=()=>site.low?site.levels.filter(v=>v<site.feet).map(ft).join(' and ')+' winds sampled over '+site.valley+' because these heights are below launch elevation.':''
+const legend=()=>`<div class="legend">${icon('info',16)}<span>Winds in ${unit} · Arrows point downwind · Letters show wind origin · Heights MSL. ${levelNote()}</span></div>`
+const external=(href,name,cls='source')=>`<a class="${cls}" target="_blank" rel="noopener" href="${esc(href)}">${esc(name)}</a>`
+const titlebar=(ico,text,extra='')=>`<div class="bar"><h2>${icon(ico,21)}${text}</h2>${extra}</div>`
+const loading=(text='forecast')=>`<div class="loading" role="status">Loading ${text}…</div>`
+const failed=message=>`<div class="error">${message} <button data-action="refresh">Retry</button></div>`
+const waitPanel=(id,title)=>`<section id="${id}" class="panel">${title}${loading()}</section>`
+const sourceURL='https://www.youtube.com/@CaliforniaWeatherWatch/videos'
+const memo=new Map()
+async function json(url){
+ const r=await fetch(url,{signal:AbortSignal.timeout(20000)})
+ if(!r.ok)throw Error('Unavailable')
+ return r.json()
+}
+function load(kind,model='blend'){
+ const route='/api/'+kind+(['report','video'].includes(kind)?'':'/'+key+'/'+model)+(kind==='weather'?'?v=3':'')
+ if(!memo.has(route)){
+   const req=json(route).catch(async err=>{
+     if(kind==='weather')return getWeather(site,model,json)
+     if(kind==='report')return getReport(json)
+     throw err
+   }).catch(e=>{memo.delete(route);throw e})
+   memo.set(route,req)
+ }
+ return memo.get(route)
+}
+function dated(value,short=false){
+ if(!value)return ''
+ const d=new Date(value),ms=+d
+ if(!valid(ms))return ''
+ return '<time datetime="'+d.toISOString()+'">'+(short&&dateKey(d)===dateKey()?localTime(d):displayStamp(ms))+' PT · <span data-age="'+ms+'">'+age(ms)+'</span></time>'
+}
+setInterval(()=>document.querySelectorAll('[data-age]').forEach(node=>node.textContent=age(+node.dataset.age)),30000)
+function stamp(at){
+ $('#stamp').innerHTML=at?(tab==='live'?'Latest observation ':'Fetched ')+dated(at,true):''
+ $('#refresh').classList.remove('busy')
+}
+function currentDates(){
+ const now=new Date(dateKey()+'T12:00Z')
+ return Array.from({length:7},(_,i)=>dateKey(new Date(+now+i*86400000)))
+}
+const dayButtons=dates=>`<div class="days">${dates.map((d,i)=>`<button class="${day===i?'active':''}" data-day="${i}" aria-pressed="${day===i}">${d===dateKey()?'Today':displayDate(d)}</button>`).join('')}</div>`
+const atTime=(r,d,h)=>r?.rows?.find(x=>x.time===d+'T'+String(h).padStart(2,'0')+':00')
+let allHours=false
+const arrows=id=>`<div class="paging">${[-1,1].map(step=>`<button class="pill" aria-label="${step===1?'Next':'Previous'} day" aria-controls="${id}" data-step="${step}" ${step===-1?'disabled':''}>${icon('down',18)}</button>`).join('')}</div>`
+function bindSlider(id,offset=0){
+ const el=$('#'+id)
+ if(!el)return
+ const [back,next]=document.querySelectorAll('button[aria-controls="'+id+'"]')
+ const sync=()=>{
+  back.disabled=el.scrollLeft<1
+  next.disabled=el.scrollLeft>=el.scrollWidth-el.clientWidth-1
+ }
+ el.scrollLeft=offset
+ el.addEventListener('scroll',sync,{passive:true})
+ sync()
+}
+function slide(button){
+ const el=$('#'+button.getAttribute('aria-controls'))
+ const step=el.querySelector('th:nth-child(2)').getBoundingClientRect().width
+ const target=(Math.round(el.scrollLeft/step)+Number(button.dataset.step))*step
+ el.scrollTo({left:target,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+}
+function week(data){
+ const {days}=data
+ const times=days.map(d=>atTime(data,d.date,hour))
+ const row=(name,f)=>'<tr><td>'+name+'</td>'+days.map((d,i)=>'<td>'+f(d,i)+'</td>').join('')+'</tr>'
+ const controls=`<div><span class="muted">Winds at</span><select class="pill" aria-label="Daily wind time" id="hour">${[8,9,10,11,12,13,14,15,16,17,18].map(h=>`<option value="${h}" ${h===hour?'selected':''}>${clock(h)}</option>`).join('')}</select>${arrows("weekDays")}</div>`
+ const header=days.map((d,i)=>{
+  const [image,desc]=wx(d.code)
+  return `<th><button data-detail="${i}" title="View hourly forecast">${'<strong>'+(d.date===dateKey()?'Today':new Date(d.date+'T12:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:zone}))+'</strong>'}<small>${new Date(d.date+'T12:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:zone})}</small>${image}<small>${desc}</small></button></th>`
+ }).join('')
+ return titlebar('calendar','7-day forecast',controls)+`<div class="scroll day-scroll" id="weekDays" tabindex="0" role="region" aria-label="Daily forecast"><table class="week" aria-label="Seven-day forecast including winds in ${unit}"><tbody><tr><th>Conditions</th>${header}</tr>${row('High / Low',d=>`<span class="temp">${num(d.hi,'°')}<span class="lo">${num(d.lo,'°')}</span></span>`)}${row('Rain chance',d=>`<span class="rain">${icon('rain',15)}${num(d.rain,'%')}</span>`)}${labels.map((name,j)=>row(name,(_,i)=>wind(times[i]?.winds[j]))).join('')}</tbody></table></div>`+legend()
+}
+function hourly(data){
+ const dates=data.days.map(d=>d.date)
+ const rows=hoursForDay(data.rows,dates[day],allHours)
+ const range=`<div class="switch" role="group" aria-label="Hourly range"><button data-hours="day" aria-pressed="${!allHours}">8 AM–6 PM</button><button data-hours="all" aria-pressed="${allHours}">24 hours</button></div>`
+ const now=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',hourCycle:'h23'}).format(new Date())
+ const hourOf=r=>r.time.split('T')[1].slice(0,2)
+ const current=r=>dates[day]===dateKey()&&hourOf(r)===now?'current':''
+ const row=(name,fn)=>`<tr><td>${name}</td>${rows.map(r=>`<td class="${current(r)}">${fn(r)}</td>`).join('')}</tr>`
+ const d=data.days[day]
+ return titlebar('hourly','Hourly forecast',`<div><small>${displayDate(d.date,true)} · ${num(d.hi,'°')} / ${num(d.lo,'°')} · ${unit}</small>${range}</div>`)+dayButtons(dates)+`<div class="scroll" id="hours"><table class="hourly"><tr><th>Time · PT</th>${rows.map(r=>`<th class="${current(r)}">${clock(+hourOf(r))}${wx(r.code,r.day,32)[0]}</th>`).join('')}</tr>${row('Temp · °F',r=>'<b>'+num(r.temp,'°')+'</b>')}${row('Rain',r=>'<span class="rain">'+num(r.rain,'%')+'</span>')}${row('Cloud cover',r=>num(r.cloud,'%'))}${row('Gusts',r=>valid(r.gust)?speed(r.gust):'—')}${labels.map((l,i)=>row(l,r=>wind(r.winds[i]))).reverse().join('')}</table></div>`+legend()
+}
+function showReport(r){
+ const list=r.items.length?r.items.flatMap(s=>r.label==='Synopsis'?s.split(/(?<=[.!?]) +(?=[A-Z])/):[s]):[r.body.split(/\n\s*\n/).find(s=>s.length>125)||'See the full discussion below.']
+ const sections=discussionSections(r.body)
+ const names=['Key Messages','Synopsis','Short Term','Long Term','Marine','Beaches','Aviation']
+ const keys=(r.label==='Synopsis'?'<p class="muted">From the NWS synopsis</p>':'')+'<ul>'+list.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>'
+ const pills=names.map((name,i)=>'<button data-section="'+i+'" aria-controls="discussion-'+i+'" aria-pressed="'+(i===0)+'" '+(i&&!sections[name]?'disabled title="Absent from this bulletin"':'')+'>'+name+'</button>').join('')
+ const panels=names.map((name,i)=>'<div id="discussion-'+i+'" role="region" tabindex="0" aria-label="'+name+'" '+(i?'hidden':'')+'>'+(i?esc(sections[name]).split(/\n\s*\n/).map(p=>'<p>'+p+'</p>').join(''):keys)+'</div>').join('')
+ return '<div class="pad"><small>Los Angeles / Oxnard · '+(dated(r.issued||bulletinTime(r.stamp))||esc(r.stamp||'AFDLOX'))+'</small><div class="report-pills" role="group" aria-label="Discussion sections">'+pills+'</div></div>'+panels
+}
+const frame=(url,title)=>`<iframe class="frame" loading="lazy" allow="fullscreen; autoplay; picture-in-picture" allowfullscreen title="${esc(title)}" src="${esc(url)}"></iframe>`
+function showVideo(v){
+ const name=esc(v.title)
+ return `<div class="pad"><button class="poster" aria-label="Play ${name}" data-video="${v.id}" style="background-image:url(https://i.ytimg.com/vi/${v.id}/hqdefault.jpg)"><span><svg width="24" height="25" viewBox="0 0 24 25"><path fill="white" d="M3 1v23L23 12Z"/></svg></span></button><div class="caption">${external('https://www.youtube.com/watch?v='+v.id,v.title,'')}</div>${v.posted?'<small>'+dated(v.posted)+'</small>':''}</div>`
+}
+function overview(rev){
+ const isWeek=tab==='overview'
+ $('#view').innerHTML=(isWeek?'<div class="overview-row">':'')+waitPanel('main',titlebar(isWeek?'calendar':'hourly',isWeek?'7-day forecast':'Hourly forecast'))+(isWeek?`<section class="panel discussion">${titlebar('report','Forecast discussion',external(afdPage,'NWS Los Angeles'))}<div id="report">${loading('discussion')}</div></section></div><section class="panel">${titlebar('video','California Weather Watch',external(sourceURL,'YouTube'))}<div id="video">${loading('latest video')}</div></section>`:'')
+ load('weather').then(d=>{
+  if(revision!==rev)return
+  $('#main').innerHTML=isWeek?week(d):hourly(d)
+  stamp(d.at)
+  if(isWeek)bindSlider("weekDays")
+  if(!isWeek&&allHours){
+    const active=$('#hours th.current')||$('#hours th:nth-child(10)')
+    if(active)$('#hours').scrollLeft=active.offsetLeft-$('#hours th').offsetLeft-$('#hours th').offsetWidth-90
+  }
+ }).catch(()=>{if(revision===rev){stamp();$('#main').innerHTML=titlebar('calendar',isWeek?'7-day forecast':'Hourly forecast')+failed('Weather data unavailable. '+external('https://forecast.weather.gov/MapClick.php?lat='+site.loc[0]+'&lon='+site.loc[1],'Check NWS'))}})
+ if(!isWeek)return
+ load('report').then(r=>{if(rev===revision){$('#report').innerHTML=showReport(r);if(location.hash==='#report')$('#report').scrollIntoView()}}).catch(()=>{if(rev===revision)$('#report').innerHTML=failed(external(afdPage,'Read the discussion at NWS'))})
+ load('video').then(v=>{if(rev===revision)$('#video').innerHTML=showVideo(v)}).catch(()=>{if(rev===revision)$('#video').innerHTML='<div class="pad">'+frame('https://www.youtube-nocookie.com/embed/videoseries?list=UUxP03_yX4c3bls54jfCz-_w','California Weather Watch uploads')+'<div class="caption">'+external(sourceURL,'Latest uploads on YouTube')+'</div></div>'})
+}
+let altitude=1,modelView='Median'
+const periods=[9,12,15],modelNames=Object.keys(MODELS).slice(1)
+let forecasts={},forecastDates=[]
+function metricValue(k,m){
+ const v=m[k]
+ if(k==='direction'&&valid(m.speed))return m.speed<.5?'Calm':`<span class="center">${pointer(v)}${bearing(v)}</span>`
+ if(!valid(v))return '—'
+ if(k==='temp')return num(v,'°')
+ if(k==='top')return v<=site.feet?'Stable':(Math.round(v/100)*100).toLocaleString('en-US')
+ return speed(v)
+}
+function tint(k,m){
+ const v=k==='direction'?m.speed:m[k]
+ if(!valid(v))return ''
+ if(k==='top')return v<=site.feet?'':v<site.feet+2000?'low-lift':'high-lift'
+ if(k==='temp')return v<50?'cool':v<70?'mild':'warm'
+ return v<5?'light':v<12?'breeze':v<20?'brisk':'fast'
+}
+function compareRows(){
+ const ready=modelNames.every(n=>n in forecasts)
+ const metrics=[['speed','Speed',unit],['direction','Direction',''],['gust','Gust', 'surface'],['temp','Temp','surface °F'],['top','Thermal top','ft MSL']]
+ const groups=modelView==='All models'?['Median',...modelNames]:[modelView]
+ $('#matrix').innerHTML=groups.map(n=>{
+  const isMedian=n==='Median'
+  const pending=isMedian?!ready:!(n in forecasts)
+  const points=forecastDates.flatMap(d=>periods.map(h=>{
+   const rows=(isMedian?modelNames:[n]).map(name=>atTime(forecasts[name],d,h))
+   return forecastMetrics(rows,altitude,site.feet)
+  }))
+  const days=forecastDates.map((date,i)=>{
+   const day=new Date(date+'T12:00Z')
+   const title=day.toLocaleDateString('en-US',{weekday:'long',timeZone:zone})+' '+day.getUTCDate()
+   return `<th colspan="3" scope="colgroup">${title}${i===0?'<i aria-label="Today" title="Today"></i>':''}</th>`
+  }).join('')
+  const hours=forecastDates.map(()=>periods.map(h=>'<th scope="col">'+clock(h)+'</th>').join('')).join('')
+  const info=metrics.map(([k,name,detail])=>`<tr><th scope="row">${name} <small>${detail}</small></th>`+points.map(m=>{
+    const count=m.counts[k]
+    const tip=isMedian&&count?' · '+count+' model'+(count===1?'':'s'):''
+    const degrees=k==='direction'&&valid(m.direction)?' · from '+num(m.direction,'°'):''
+    return pending?'<td class="muted">…</td>':`<td class="${tint(k,m)}" title="${n}${tip}${degrees}">${metricValue(k,m)}</td>`
+  }).join('')+'</tr>').join('')
+  return `<tbody><tr class="date-strip"><th scope="rowgroup">${n}</th>${days}</tr><tr class="times"><th>Time · PT</th>${hours}</tr>${info}</tbody>`
+ }).join('')
+ const missing=modelNames.filter(n=>forecasts[n]===null)
+ $('#missing').innerHTML=missing.length?failed(missing.join(', ')+' unavailable.'):''
+ const times=Object.values(forecasts).map(f=>f?.at).filter(valid)
+ if(ready)stamp(times.length?Math.max(...times):null)
+}
+function models(rev){
+ forecasts={}
+ forecastDates=currentDates()
+ const select=`<label class="group muted">Wind altitude <select id="altitude" class="pill">${labels.map((l,i)=>`<option value="${i}" ${altitude===i?'selected':''}>${l}</option>`).join('')}</select></label>`
+ const options=['Median',...modelNames,'All models'].map(n=>`<button data-model="${n}" aria-pressed="${modelView===n}">${n}</button>`).join('')
+ $('#view').innerHTML=`<section class="panel">${titlebar('forecast','Model comparison',select)}
+ <div class="model-tools"><div class="switch" role="group" aria-label="Forecast model">${options}</div>${arrows('forecastDays')}</div>
+ <div class="scroll day-scroll" id="forecastDays" tabindex="0" role="region" aria-label="Seven-day model forecast"><table id="matrix" aria-label="Forecast by day and time"></table></div>${legend()}
+ <div id="missing"></div><div class="hint">A dash means no forecast at that time or level. Stable means the model shows no dry lift from the forecast point.
+ <details class="method"><summary>Data sources and calculations</summary>
+ <p>${external('https://open-meteo.com/en/docs','Open-Meteo')} provides the best-match forecast for Overview and Hourly. This view compares NOAA RRFS and HRRR over the continental US, ECMWF IFS 0.25° and global GFS. Each model has its own forecast window.</p>
+ <p>Wind altitude controls speed and direction. Surface winds and gusts are at 10 m above ground. Gusts cover the preceding hour. Temperature is at 2 m above ground. Winds aloft use interpolated pressure-level wind vectors and heights.</p>
+ <p>Each median uses the available models for that time and measurement. Directions account for north wraparound. VRB indicates no common directional semicircle or missing direction.</p>
+ <p>Thermal tops use the hourly air temperature at ${site.peak} and a dry lapse rate of 9.8°C/km. The estimate ends where the rising air cools to the model’s ambient temperature or reaches its estimated condensation level, whichever comes first.</p>
+ <p>Stable profiles count as zero rise from ${ft(site.feet)} for the median. Unavailable profiles are excluded. Thermal tops are rounded to 100 ft. Local heating, moisture, wind and terrain can change actual lift.</p></details></div></section>
+ <section class="panel">${titlebar('plane','Forecast tools')}<div class="tool-links">${external('https://getupdraft.app/overview','Updraft')}${external('https://www.windy.com/?'+site.loc.join(',')+',10','Windy')}${external('https://ai-weather-guy.com/','AI Weather Guy')}</div></section>`
+ compareRows()
+ bindSlider('forecastDays')
+ for(const n of modelNames)load('weather',n).catch(()=>null).then(data=>{
+  if(revision!==rev)return
+  forecasts[n]=data
+  compareRows()
+ })
+}
+let library
+function leaflet(){
+ if(window.L)return Promise.resolve(window.L)
+ if(library)return library
+ library=new Promise((resolve,reject)=>{
+  const css=document.createElement('link')
+  css.rel='stylesheet';css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'
+  document.head.append(css)
+  const script=document.createElement('script')
+  script.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
+  script.onload=()=>resolve(window.L);script.onerror=()=>{library=null;reject(Error())}
+  document.head.append(script)
+ })
+ return library
+}
+const cameraConsole='https://ops.alertcalifornia.org/cam-console/2749'
+const distance=s=>Math.hypot((s.lon-site.loc[1])*.83,s.lat-site.loc[0])
+const windAlert='https://windalert.com/spot/635097'
+const stationTemp=s=>valid(s?.temp)?num(s.temp,'°F'):'—'
+let currentCam='Axis-TVHillMontecito1',camMarkers=[],camData=[],windData=[]
+function tempWithTime(s){
+ return stationTemp(s)+(s.tempAt&&Date.parse(s.tempAt)!==Date.parse(s.at)?'<small>Temp · '+dated(s.tempAt,true)+'</small>':'')
+}
+function windFlag(s,stale,main){
+ const d=valid(s.deg)&&s.speed>=.5?s.deg+180:null
+ const arrow=d===null?'<circle cx="20" cy="20" r="7"/>':'<path transform="rotate('+d+' 20 20)" d="M20 2 34 35 20 28 6 35Z"/>'
+ return `<span class="flag ${s.id==='782SE'?'west':''} ${stale?'old':''} ${main?'primary':''}">${s.lapse||s.spot?'<em>'+esc(s.name)+'</em>':''}<svg width="40" height="40" viewBox="0 0 40 40" fill="white" stroke="#06090d" stroke-width="2.5" stroke-linejoin="round">${arrow}</svg><b>${valid(s.speed)?speed(s.speed):'—'}</b><small>${stationTemp(s)}</small></span>`
+}
+function stations(data){
+ const rows=data.stations.sort((a,b)=>Number(b.id==='783SE')-Number(a.id==='783SE')||Number(!!b.spot)-Number(!!a.spot)||Number(!!b.lapse)-Number(!!a.lapse)||distance(a)-distance(b))
+ windData=rows
+ const lc=rows.find(s=>s.id==='783SE'&&s.at)
+ $('#featured').innerHTML=`<button data-focus="783SE" class="focus" ${lc?'':'disabled'}><span><strong>La Cumbre</strong><small>783SE · SCE-3456</small></span>${lc?`<span>${wind([lc.speed,lc.deg])}<small>${valid(lc.gust)?'Gust '+speed(lc.gust)+' '+unit:'Wind · '+unit}</small></span><b>${tempWithTime(lc)}</b><small>${dated(lc.at,true)}</small>`:'<small>Observation unavailable</small>'}</button>${external(windAlert,'WindAlert','pill')}`
+ const sources=[data.localCount?data.localCount+' from SB Live Lapse':'SB Live Lapse unavailable',data.regional,rows.some(s=>s.source==='MesoWest')?'MesoWest':null].filter(Boolean).join(' · ')
+ $('#stationList').innerHTML='<div class="hint">'+rows.length+' stations · '+esc(sources)+' · '+unit+' · Gray markers indicate observations over 90 minutes old. A dash means no reading.</div>'+rows.map((s,i)=>`<button class="station" data-station="${i}"><span>${esc(s.name)}<small>${s.alias?esc(s.alias)+' · ':''}${esc(s.id)} · ${(distance(s)*69).toFixed(1)} mi · ${esc(s.source)}</small></span><b>${tempWithTime(s)}</b>${wind([s.speed,s.deg])}<small class="gust">Gust ${valid(s.gust)?speed(s.gust):'—'}</small><small>${dated(s.at,true)||'Time unavailable'}</small></button>`).join('')
+ const latest=Math.max(...rows.map(s=>Date.parse(s.at)).filter(valid))
+ stamp(valid(latest)?latest:null)
+ if(!map)return
+ markers.forEach(m=>m.remove())
+ markers=rows.map(s=>{
+  const stale=!s.at||Date.now()-Date.parse(s.at)>5400000
+  const main=s.id==='783SE'
+  const pin=windFlag(s,stale,main)
+  const icon=L.divIcon({className:'mapicon',html:pin,iconSize:[62,48],iconAnchor:[20,20]})
+  return L.marker([s.lat,s.lon],{icon,title:s.alias?s.name+' · '+s.alias:s.name,alt:s.name,riseOnHover:true,zIndexOffset:main?2000:s.spot?1400:s.lapse?1000:0}).addTo(map).bindPopup(`<strong>${esc(s.name)}</strong> · ${esc(s.id)}<br>${valid(s.speed)?(s.speed<.5?'Calm':bearing(s.deg)+' '+speed(s.speed)+' '+unit):'Wind unavailable'} ${valid(s.gust)?'gusting '+speed(s.gust):''} · ${tempWithTime(s)}<br>${dated(s.at)||'Time unavailable'}<br>${esc(s.source)}${s.spot?'<br>'+external('https://windalert.com/spot/'+s.spot,'WindAlert · '+s.alias):''}`)
+ })
+ if(!map.fitOnce&&rows.length){
+  if(key==='sb')fitLocal()
+  map.fitOnce=true
+ }
+}
+function fitLocal(){
+ if(!map)return
+ const points=windData.filter(s=>s.lapse||s.spot).map(s=>[s.lat,s.lon])
+ if(!points.length)points.push([34.50136,-119.72547],[34.42611,-119.84361],[34.4614,-119.649])
+ points.push([34.399,-119.712])
+ map.fitBounds(points,{padding:[42,62],maxZoom:13,animate:false})
+}
+function cameraPanel(id,scroll=false){
+ const c=camData.find(c=>c.id===id)||camData.find(c=>c.name==='TV Hill 1')||camData[0]
+ if(!c)return
+ currentCam=c.id
+ const panel=$('#cameras')
+ const menu='<select id="camSelect" aria-label="Select camera" class="pill">'+camData.map(cam=>'<option value="'+esc(cam.id)+'" '+(cam.id===c.id?'selected':'')+'>'+esc(cam.name)+'</option>').join('')+'</select>'
+ const beside=camData.filter(x=>x.id!==c.id&&Math.hypot(x.lat-c.lat,x.lon-c.lon)<.001)
+ panel.innerHTML=`<div class="bar">${menu}<div class="group">${beside.map(v=>'<button class="pill" data-camera="'+esc(v.id)+'">'+esc(v.name)+'</button>').join('')}<small>${dated(c.at)||'Frame time unavailable'}</small></div></div>
+ <a href="${esc(c.url)}" target="_blank" rel="noopener" class="photo"><img alt="${esc(c.name)} · latest camera frame" src="${esc(c.url)}?v=${Number(c.at)||Math.floor(Date.now()/60000)}"></a>`
+ const img=panel.querySelector('img')
+ img.onerror=()=>{img.onerror=()=>{panel.querySelector('.photo').textContent='Frame unavailable · Open camera image'};img.src=c.url}
+ for(const pin of camMarkers)pin.getElement()?.classList.toggle('selected',pin.camId===currentCam)
+ if(scroll)$('#camPanel').scrollIntoView({behavior:'smooth',block:'start'})
+}
+function camerasOnMap(data){
+ camData=data.cams.sort((a,b)=>a.name.localeCompare(b.name))
+ camMarkers.forEach(m=>m.remove());camMarkers=[]
+ if(map)for(const c of camData){
+   if(!valid(c.lat)||!valid(c.lon))continue
+   const pair=camData.filter(p=>Math.hypot(c.lat-p.lat,c.lon-p.lon)<.001)
+   const dx=(pair.length>1?(pair.indexOf(c)-(pair.length-1)/2)*33:0)+(c.name.startsWith('Gibraltar ')?45:c.name.startsWith('TV Hill ')?-30:0)
+   const dy=c.name.startsWith('Gibraltar ')?43:4
+   const pin=L.marker([c.lat,c.lon],{icon:L.divIcon({className:'camera-pin',html:icon('camera',18)+(pair.length>1?'<b>'+(pair.indexOf(c)+1)+'</b>':''),iconSize:[30,29],iconAnchor:[15-dx,-dy]}),title:c.name,alt:c.name,riseOnHover:true,zIndexOffset:500}).addTo(map)
+   pin.camId=c.id
+   pin.bindTooltip(esc(c.name),{direction:'bottom',offset:[dx,dy+28]})
+   pin.on('click',()=>cameraPanel(c.id,true))
+   camMarkers.push(pin)
+ }
+ cameraPanel(currentCam)
+}
+async function live(rev){
+ $('#view').innerHTML=`<section class="panel">${titlebar('live','Wind stations',`<div class="links">${external('https://sb-live-lapse.com/','SB Live Lapse')}${external('https://windalert.com/search','WindAlert map')}</div>`)}
+ <div id="featured">${loading('La Cumbre')}</div>
+ <div id="map"></div><div class="mapbar"><div class="group"><button class="pill" data-focus="local">SB stations</button><button class="pill" data-focus="launch">${site.peak}</button></div>
+ <div class="group"><label><input type="checkbox" id="showWind" checked> Wind · ${unit}</label><label><input type="checkbox" id="showCams" checked> Cameras</label></div></div>
+ </section>
+ <section class="panel" id="camPanel">${titlebar('camera','Mountain cameras',external(cameraConsole,'ALERTCalifornia | UC San Diego'))}<div id="cameras">${loading('cameras')}</div></section>
+ <section class="panel">${titlebar('forecast','Station observations')}<div id="stationList" class="scroll">${loading('stations')}</div></section>
+ <section class="panel">${titlebar('plane','Live pilot tracking',external('https://flyxc.app/','Open flyXC','pill'))}<div class="pad">${frame('https://flyxc.app/','flyXC live tracking')}</div></section>`
+ const mapReady=leaflet().then(L=>{
+  if(revision!==rev)return
+  map=L.map('map',{scrollWheelZoom:true,touchZoom:true,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:100}).setView(site.loc,key==='sb'?11.5:10.5)
+  const updateScale=()=>map.getContainer().classList.toggle('wide-area',map.getZoom()<10.75)
+  map.on('zoomend',updateScale)
+  updateScale()
+  const tiles=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>, SRTM · <a href="https://opentopomap.org">OpenTopoMap</a> (CC BY-SA)'}).addTo(map)
+  tiles.on('tileerror',event=>{
+    if(event.tile.dataset.fallback)return
+    event.tile.dataset.fallback='1'
+    const {z,x,y}=event.coords
+    event.tile.src='https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png'
+  })
+  L.circleMarker(site.loc,{radius:7,color:'#fff',weight:2,fillColor:'#5942cd',fillOpacity:1}).addTo(map).bindTooltip(esc(site.peak))
+ }).catch(()=>{if(rev===revision)$('#map').outerHTML=failed('Map could not load.')})
+ async function sync(){
+  if(rev!==revision)return
+  const requests=['wind','cams'].map(async k=>{
+   memo.delete('/api/'+k+'/'+key+'/blend')
+   const data=await load(k).catch(()=>null)
+   await mapReady
+   if(revision!==rev)return
+   if(k==='wind'){
+     if(data)stations(data)
+     else{
+       stamp()
+       $('#featured').innerHTML=external(windAlert,'La Cumbre · WindAlert SCE-3456','pill')
+       $('#stationList').innerHTML=failed('Wind observations unavailable.')
+       markers.forEach(m=>m.remove());markers=[];windData=[]
+     }
+   }else if(data)camerasOnMap(data)
+   else if(!camData.length){
+    camerasOnMap({cams:[{id:'Axis-TVHillMontecito1',name:'TV Hill 1',url:'https://cameras.alertcalifornia.org/public-camera-data/Axis-TVHillMontecito1/latest-frame.jpg',lat:null,lon:null}]})
+   }
+  })
+  await Promise.allSettled(requests)
+  if(rev===revision)timer=setTimeout(sync,120000)
+ }
+ sync()
+}
+function render(){
+ const rev=++revision
+ clearTimeout(timer)
+ if(map){map.remove();map=null;markers=[]}
+ camMarkers=[];camData=[];windData=[]
+ tab=location.hash.slice(1).toLowerCase()
+ if(!['hourly','live','forecast'].includes(tab))tab=tab==='models'?'forecast':'overview'
+ $('nav').innerHTML=tabs.map(n=>`<a href="#${n.toLowerCase()}" ${tab===n.toLowerCase()?'class="active" aria-current="page"':''}>${icon(n.toLowerCase())}${n}</a>`).join('')
+ $('#choices').innerHTML=Object.entries(SITES).map(([id,s])=>`<a href="?site=${id}#${tab}" class="${key===id?'active':''}">${s.name}<small>${s.peak} · ${ft(s.feet)}</small></a>`).join('')
+ $('#units').textContent=unit
+ $('#stamp').textContent=''
+ $('#refresh').classList.add('busy')
+ if(tab==='live')live(rev)
+ else if(tab==='forecast')models(rev)
+ else overview(rev)
+}
+document.title=site.name+' · Ridgecast'
+$('h1').textContent=site.name
+$('#sites').innerHTML=icon('pin',16)+site.name+icon('down',15)
+$('#meta').innerHTML='<span>'+icon('mountain',20)+site.peak+'</span><span>'+ft(site.feet)+' MSL</span>'
+$('#refresh').innerHTML=icon('refresh')
+function menu(open){$('#choices').hidden=!open;$('#sites').setAttribute('aria-expanded',String(open))}
+function refresh(){memo.clear();render()}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button')
+ menu(b?.id==='sites'&&$('#choices').hidden)
+ if(!b)return
+ if(b.id==='refresh'||b.dataset.action==='refresh')refresh()
+ if(b.id==='units'){unit=unit==='mph'?'kt':'mph';localStorage.setItem('windUnit',unit);render()}
+ if(b.hasAttribute('data-detail')){day=+b.dataset.detail;location.hash='hourly'}
+ if(b.hasAttribute('data-day')){day=+b.dataset.day;render();requestAnimationFrame(()=>$('.days .active')?.scrollIntoView({block:'nearest',inline:'nearest'}))}
+ if(b.dataset.section){
+  document.querySelectorAll('[data-section]').forEach(button=>{
+   const selected=button===b
+   button.setAttribute('aria-pressed',selected)
+   const panel=document.getElementById(button.getAttribute('aria-controls'))
+   panel.hidden=!selected
+   if(selected)panel.scrollTop=0
+  })
+ }
+ if(b.dataset.step)slide(b)
+ if(b.dataset.hours){allHours=b.dataset.hours==='all';render()}
+ if(b.dataset.model){
+  modelView=b.dataset.model
+  document.querySelectorAll('[data-model]').forEach(el=>el.setAttribute('aria-pressed',el===b))
+  compareRows()
+ }
+ if(b.dataset.video)b.outerHTML=frame('https://www.youtube-nocookie.com/embed/'+b.dataset.video+'?autoplay=1','California Weather Watch')
+ if(b.dataset.camera)cameraPanel(b.dataset.camera)
+ if(b.dataset.focus==='local')fitLocal()
+ if(b.dataset.focus==='launch'&&map)map.setView(site.loc,12)
+ if(b.dataset.focus==='783SE'&&map){
+  const m=markers[windData.findIndex(s=>s.id==='783SE')]
+  if(m){$('#showWind').checked=true;$('#map').classList.remove('hidewind');map.setView(m.getLatLng(),13);m.openPopup()}
+ }
+ if(b.dataset.station&&map){
+  $('#showWind').checked=true;$('#map').classList.remove('hidewind')
+  const m=markers[+b.dataset.station]
+  map.setView(m.getLatLng(),Math.max(map.getZoom(),11))
+  m.openPopup();$('#map').scrollIntoView({block:'center',behavior:'smooth'})
+ }
+})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){menu(false);$('#sites').focus()}})
+document.addEventListener('change',e=>{
+ if(e.target.id==='camSelect')cameraPanel(e.target.value)
+ if(e.target.id==='showWind')$('#map')?.classList.toggle('hidewind',!e.target.checked)
+ if(e.target.id==='showCams')$('#map')?.classList.toggle('hidecams',!e.target.checked)
+ if(e.target.id==='altitude'){altitude=+e.target.value;compareRows()}if(e.target.id==='hour'){hour=+e.target.value;load('weather').then(d=>{if(tab==='overview'){const x=$('#weekDays').scrollLeft;$('#main').innerHTML=week(d);bindSlider('weekDays',x)}})}})
+window.addEventListener('hashchange',()=>{window.scrollTo(0,0);render()})
+let last=Date.now()
+setInterval(()=>{if(!document.hidden&&Date.now()-last>1200000&&tab!=='live'){last=Date.now();refresh()}},60000)
+render()

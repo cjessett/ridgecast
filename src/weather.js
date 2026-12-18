@@ -1,0 +1,158 @@
+export const SITES={
+ sb:{name:'Santa Barbara',peak:'La Cumbre Peak',feet:3997,loc:[34.4944,-119.7125],low:[34.450,-119.714],valley:'Santa Barbara foothills',levels:[3000,5000]},
+ ojai:{name:'Ojai',peak:'Nuthouse',feet:1719,loc:[34.486,-119.291],levels:[3000,5000]},
+ pine:{name:'Pine Mountain',peak:'South launch',feet:7000,loc:[34.636,-119.306],low:[34.561,-119.167],valley:'Piedra Blanca',levels:[5000,6500,8000]}
+}
+export const MODELS={blend:'best_match',RRFS:'ncep_rrfs_conus',HRRR:'ncep_hrrr_conus',ECMWF:'ecmwf_ifs025',GFS:'ncep_gfs_global'}
+const zone='America/Los_Angeles'
+const valid=Number.isFinite
+const levels=[1000,925,900,850,800,750,700]
+export function weatherURL(site,model,basic=false,thermal=true){
+ const points=site.low&&!basic?[site.loc,site.low]:[site.loc]
+ const extra=['weather_code','precipitation_probability','cloud_cover','is_day']
+ const aloft=levels.flatMap(p=>['wind_speed','wind_direction','geopotential_height'].map(k=>k+'_'+p+'hPa'))
+ const sounding=thermal&&model!=='blend'&&!basic?['dew_point_2m',...profileLevels.flatMap(p=>['temperature_'+p+'hPa',...(!levels.includes(p)?['geopotential_height_'+p+'hPa']:[])])]:[]
+ const hourly=['temperature_2m','wind_gusts_10m',...sounding,'wind_speed_10m','wind_direction_10m',...(model==='blend'?extra:[]),...(!basic?aloft:[])]
+ const q=new URLSearchParams({latitude:points.map(p=>p[0]).join(','),longitude:points.map(p=>p[1]).join(','),elevation:points.map((p,i)=>i?(site.feet>6000?936:100):Math.round(site.feet*.3048)).join(','),timezone:zone,temperature_unit:'fahrenheit',wind_speed_unit:'mph',forecast_days:({RRFS:5,HRRR:3})[model]||7,models:MODELS[model],hourly:hourly.join(',')})
+ if(model==='blend')q.set('daily','temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,sunrise,sunset')
+ return 'https://api.open-meteo.com/v1/forecast?'+q
+}
+export function windAt(column,ft){
+ const z=ft*.3048
+ const v=column.filter(p=>p.every(valid)&&p[1]>=0).sort((a,b)=>a[0]-b[0])
+ const ix=v.findIndex(p=>p[0]>=z)
+ if(ix<0)return null
+ if(v[ix][0]===z)return v[ix].slice(1)
+ if(!ix)return null
+ const [a,b]=[v[ix-1],v[ix]],f=(z-a[0])/(b[0]-a[0])
+ const part=fn=>(1-f)*a[1]*fn(a[2]*Math.PI/180)+f*b[1]*fn(b[2]*Math.PI/180)
+ const x=part(Math.sin),y=part(Math.cos),s=Math.hypot(x,y)
+ return [s,s<.5?null:(Math.atan2(x,y)*180/Math.PI+360)%360]
+}
+export function normalize(data,site){
+ const [base,low]=Array.isArray(data)?data:[data]
+ const h=base.hourly,d=base.daily
+ if(!h?.time?.length)throw Error('No forecast')
+ const rows=h.time.map((time,i)=>{
+   const v=k=>h[k]?.[i]
+   const winds=site.levels.map(ft=>{
+     const point=ft<site.feet?low:base
+     if(!point?.hourly||point.hourly.time[i]!==time||point.elevation>=ft*.3048)return null
+     const column=levels.map(p=>['geopotential_height','wind_speed','wind_direction'].map(k=>point.hourly[k+'_'+p+'hPa']?.[i]))
+     const floor=point.elevation
+     if(valid(floor)){
+       const above=column.filter(p=>p[0]>floor+10)
+       above.push([floor+10,point.hourly.wind_speed_10m?.[i],point.hourly.wind_direction_10m?.[i]])
+       return windAt(above,ft)
+     }
+     return windAt(column,ft)
+   })
+   const top=h.dew_point_2m?thermalTop(base.elevation,v('temperature_2m'),v('dew_point_2m'),profileLevels.map(p=>[v('geopotential_height_'+p+'hPa'),v('temperature_'+p+'hPa')])):null
+   return {time,top,winds:[valid(v('wind_speed_10m'))?[v('wind_speed_10m'),v('wind_direction_10m')]:null,...winds],temp:v('temperature_2m'),code:v('weather_code'),rain:v('precipitation_probability'),cloud:v('cloud_cover'),gust:v('wind_gusts_10m'),day:v('is_day')}
+ })
+ const days=d?.time.map((date,i)=>({date,hi:d.temperature_2m_max[i],lo:d.temperature_2m_min[i],code:d.weather_code[i],rain:d.precipitation_probability_max?.[i],rise:d.sunrise?.[i],set:d.sunset?.[i]}))
+ return {days,rows,at:Date.now()}
+}
+export async function getWeather(site,model,read){
+ try{return normalize(await read(weatherURL(site,model)),site)}
+ catch{
+   if(model!=='blend')try{return normalize(await read(weatherURL(site,model,false,false)),site)}catch{}
+   return normalize(await read(weatherURL(site,model,true)),site)
+ }
+}
+export function messages(body){
+ const cleaned=body.replace(/\r/g,'')
+ const part=cleaned.match(/^\s*\.?KEY MESSAGES?\b[^\n]*\n([\s\S]*?)(?=\n\s*(?:&&|\.[A-Z]|\$\$)|(?![\s\S]))/im)
+ const synopsis=cleaned.match(/^\s*\.?SYNOPSIS\b[^\n]*\n([\s\S]*?)(?=\n\s*(?:&&|\.[A-Z]|\$\$)|(?![\s\S]))/im)
+ const text=(part?.[1]?.trim()||synopsis?.[1]||'').trim()
+ return {label:part?.[1]?.trim()?'Key messages':'Synopsis',items:text.split(/\n\s*(?:[-*•]|\d+\.)\s+|\n\s*\n/).map(x=>x.replace(/^\s*(?:[-*•]|\d+\.)\s+/,'').replace(/\s+/g,' ').trim()).filter(Boolean)}
+}
+const afdPage='https://forecast.weather.gov/product.php?site=LOX&issuedby=LOX&product=AFD&format=CI&version=1&glossary=0'
+export async function getReport(read){
+ const root='https://api.weather.gov/products/'
+ const list=await read(root+'types/AFD/locations/LOX')
+ const id=list['@graph'][0].id
+ if(!/^[a-f0-9-]+$/i.test(id))throw Error()
+ const p=await read(root+id)
+ if(!p.productText)throw Error()
+ return {body:p.productText,issued:p.issuanceTime,...messages(p.productText)}
+}
+
+// Estimate the top of dry surface-based lift, in ft MSL. Temperatures are °F.
+const profileLevels=[1000,975,950,925,900,875,850,825,800,775,750,725,700,650,600,550,500,450,400]
+export function thermalTop(elevation,temp,dew,profile){
+ if(![elevation,temp,dew].every(valid))return null
+ const lcl=Math.max(0,(temp-dew)*5/9*125)
+ const column=profile.filter(([z,t])=>valid(z)&&valid(t)&&z>elevation+10).sort((a,b)=>a[0]-b[0])
+ let last
+ for(const [z,t] of column){
+   const h=z-elevation-2
+   const lift=(temp-t)*5/9-.0098*h
+   if(lift<=0&&!last)return 0
+   if(lift<=0||h>=lcl){
+     const neutral=lift<=0?last.h+(h-last.h)*last.lift/(last.lift-lift):h
+     const depth=Math.min(neutral,lcl)
+     return depth<1?0:Math.round((elevation+2+depth)/.3048)
+   }
+   last={h,lift}
+ }
+ return null
+}
+export function median(values){
+ const sorted=values.filter(valid).sort((a,b)=>a-b)
+ const n=sorted.length
+ return n?(sorted[(n-1)>>1]+sorted[n>>1])/2:null
+}
+export function medianWind(samples){
+ const winds=samples.filter(w=>valid(w?.[0]))
+ const speed=median(winds.map(w=>w[0]))
+ if(speed===null)return null
+ const dirs=winds.filter(w=>w[0]>=.5&&valid(w[1])).map(w=>(w[1]+360)%360).sort((a,b)=>a-b)
+ // Unwrap across the empty semicircle. Opposing or widely dispersed winds have no consensus.
+ const start=dirs.find(d=>dirs.every(x=>(x-d+360)%360<180))
+ const dir=start===undefined?null:(start+median(dirs.map(d=>(d-start+360)%360)))%360
+ return [speed,dir]
+}
+export function age(ms,now=Date.now()){
+ if(!valid(ms))return ''
+ const mins=Math.floor((now-ms)/60000)
+ if(mins<0)return 'just now'
+ if(mins===0)return 'less than a minute ago'
+ const n=mins<60?mins:Math.floor(mins/60)
+ return n+' '+(mins<60?'minute':'hour')+(n===1?'':'s')+' ago'
+}
+export function bulletinTime(text){
+ const m=text?.match(/(\d{1,2})(\d\d)\s*(AM|PM)\s+P([SD])T\s+\w+\s+(\w+)\s+(\d{1,2})\s+(\d{4})/i)
+ if(!m)return null
+ const hr=+m[1]%12+(m[3].toUpperCase()==='PM'?12:0)
+ const mon='jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(m[5].slice(0,3).toLowerCase())
+ return mon<0?null:Date.UTC(+m[7],mon,+m[6],hr+(m[4].toUpperCase()==='S'?8:7),+m[2])
+}
+
+export function hoursForDay(rows,date,allHours=false){
+ return rows.filter(r=>{
+  const h=Number(r.time.slice(11,13))
+  return r.time.startsWith(date)&&(allHours||(h>=8&&h<=18))
+ })
+}
+export function forecastMetrics(rows,altitude,feet){
+ const winds=rows.map(r=>r?.winds[altitude]).filter(w=>valid(w?.[0]))
+ const [speed,direction]=medianWind(winds)||[null,null]
+ const values=k=>rows.map(r=>r?.[k]).filter(valid)
+ const gust=values('gust'),temp=values('temp'),top=values('top').map(t=>t||feet)
+ return {speed,direction,gust:median(gust),temp:median(temp),top:median(top),
+  counts:{speed:winds.length,direction:winds.filter(([s,d])=>s>=.5&&valid(d)).length,gust:gust.length,temp:temp.length,top:top.length}}
+}
+
+export function discussionSections(body){
+ const sections={}
+ const parts=body.replace(/\r/g,'').split(/^(?=\.[A-Z]|&&|\$\$)/gm)
+ for(const part of parts){
+  const match=part.match(/^\.(SYNOPSIS|SHORT TERM|LONG TERM|MARINE|BEACHES|AVIATION)\b[^\n]*\n([\s\S]*)/i)
+  if(!match)continue
+  const name=match[1].toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())
+  const content=match[2].trim()
+  if(content)sections[name]=[sections[name],content].filter(Boolean).join('\n\n')
+ }
+ return sections
+}
