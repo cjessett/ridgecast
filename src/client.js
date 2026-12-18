@@ -258,7 +258,8 @@ function models(rev){
  })
 }
 let library
-function leaflet(){
+let refreshLive
+const loadLeaflet=()=>{
  if(window.L)return Promise.resolve(window.L)
  if(library)return library
  library=new Promise((resolve,reject)=>{
@@ -352,7 +353,7 @@ async function live(rev){
  </section>
  <section class="panel" id="camPanel">${titlebar('camera','Mountain cameras',external(cameraConsole,'ALERTCalifornia | UC San Diego'))}<div id="cameras">${loading('cameras')}</div></section>
  <section class="panel">${titlebar('plane','Live pilot tracking',external('https://flyxc.app/','Open flyXC','pill'))}<div class="pad">${frame('https://flyxc.app/','flyXC live tracking')}</div></section>`
- const mapReady=leaflet().then(L=>{
+ const mapReady=loadLeaflet().then(L=>{
   if(revision!==rev)return
   map=L.map('map',{scrollWheelZoom:true,touchZoom:true,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:100}).setView(site.loc,key==='sb'?11.5:10.5)
   const updateScale=()=>map.getContainer().classList.toggle('wide-area',map.getZoom()<10.75)
@@ -367,8 +368,11 @@ async function live(rev){
   })
   L.circleMarker(site.loc,{radius:7,color:'#fff',weight:2,fillColor:'#5942cd',fillOpacity:1}).addTo(map).bindTooltip(esc(site.peak))
  }).catch(()=>{if(rev===revision)$('#map').outerHTML=failed('Map could not load.')})
+ let syncing=false
  async function sync(){
-  if(rev!==revision)return
+  if(rev!==revision||syncing)return
+  clearTimeout(timer)
+  syncing=true
   const requests=['wind','cams'].map(async k=>{
    memo.delete('/api/'+k+'/'+key+'/blend')
    const data=await load(k).catch(()=>null)
@@ -387,8 +391,10 @@ async function live(rev){
    }
   })
   await Promise.allSettled(requests)
+  syncing=false
   if(rev===revision)timer=setTimeout(sync,120000)
  }
+ refreshLive=sync
  sync()
 }
 let launchFilter='All',flightRange='week',flightDate=dateKey(),flightData
@@ -461,6 +467,7 @@ async function flights(rev,background=false){
  if(staticSite)timer=setTimeout(()=>flights(rev,true),300000)
 }
 function render(){
+ refreshLive=null
  const rev=++revision
  clearTimeout(timer)
  if(map){map.remove();map=null;markers=[]}
@@ -483,7 +490,11 @@ $('#sites').innerHTML=icon('pin',16)+site.name+icon('down',15)
 $('#meta').innerHTML='<span>'+icon('mountain',20)+site.peak+'</span><span>'+ft(site.feet)+' MSL</span>'
 $('#refresh').innerHTML=icon('refresh')
 function menu(open){$('#choices').hidden=!open;$('#sites').setAttribute('aria-expanded',String(open))}
-function refresh(){memo.clear();render()}
+function refresh(){
+ memo.clear()
+ if(tab==='live'&&map&&refreshLive)return refreshLive()
+ render()
+}
 document.addEventListener('click',e=>{
  const b=e.target.closest('button')
  menu(b?.id==='sites'&&$('#choices').hidden)
