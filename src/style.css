@@ -25,8 +25,8 @@ header{border-bottom:1px solid var(--line);background:#0d1622}
 .busy svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .hero{position:relative;overflow:hidden;border-radius:18px;margin-top:12px;isolation:isolate;min-height:clamp(162px,17vw,204px);display:flex;align-items:center;background:#142032}
-.scene{position:absolute;width:55%;height:100%;right:0;top:0;z-index:-2;object-fit:cover;object-position:center 14%}
-.hero:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#102137 45%,#102137bb 50%,transparent 65%);z-index:-1}
+.scene{position:absolute;width:71%;height:100%;right:0;top:0;z-index:-2;object-fit:cover;object-position:center 14%}
+.hero:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#102137 29%,#102137b3 35%,transparent 51%);z-index:-1}
 .title{text-shadow:0 1px 6px #091e37}
 .title{padding:22px 3.2%}
 .kicker{font-size:.78rem;letter-spacing:2.1px;font-weight:700;color:var(--accent)}
@@ -112,8 +112,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;color:#dae4ef;fo
 .station small{display:block}
 footer{border-top:1px solid var(--line);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:20px 0 38px;font-size:.8rem}
 @media(max-width:900px){
-.scene{width:60%}
-.hero:before{background:linear-gradient(90deg,#102137 40%,#102137c2 45%,transparent 62%)}
+.scene{width:69%}
+.hero:before{background:linear-gradient(90deg,#102137 31%,#102137b3 39%,transparent 55%)}
 h1{font-size:1.95rem}
 #stamp{display:none}
 }
@@ -131,7 +131,7 @@ h1{font-size:1.95rem}
 .hero{min-height:0;margin-top:12px;border-radius:12px}
 .title{padding-block:18px}
 .scene{width:128%;left:8%;right:auto;object-position:center 11%}
-.hero:before{background:linear-gradient(90deg,#102137 8%,#10213980 46%,transparent 70%),linear-gradient(0deg,#1021397a,transparent 65%)}
+.hero:before{background:linear-gradient(90deg,#102137 42%,#10213999 53%,transparent 68%),linear-gradient(0deg,#1021397a,transparent 65%)}
 h1{max-width:59vw;letter-spacing:-1.15px;font-size:clamp(1.45rem,7vw,1.95rem);margin:6px 0 11px}
 .kicker{font-size:.75rem;letter-spacing:1.45px}
 #meta{font-size:.83rem;gap:7px}
