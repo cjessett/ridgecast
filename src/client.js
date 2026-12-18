@@ -438,11 +438,12 @@ function showFlights(expanded=null){
  const controls='<div class="switch" role="group" aria-label="Flight period">'+[['week','Last 7 days'],['day','Daily']].map(([id,label])=>'<button data-period="'+id+'" aria-pressed="'+(flightRange===id)+'">'+label+'</button>').join('')+'</div>'
  const selector=all.length>1?'<select id="launchFilter" class="pill" aria-label="Launch">'+['All',...all].map(l=>'<option value="'+l+'" '+(launchFilter===l?'selected':'')+'>'+(l==='All'?'All launches':l)+'</option>').join('')+'</select>':''
  const days=flightRange==='day'?'<div class="days">'+dates.map((d,i)=>'<button data-flightday="'+d+'" class="'+(flightDate===d?'active':'')+'">'+(i?displayDate(d):'Today')+'</button>').join('')+'</div>':''
- const note=flightData.status==='links'?'XContest flights have not synced yet.':flightData.status==='unavailable'?'XContest refresh unavailable. Saved flights show their last check time.':'Public XContest paragliding flights · Sorted by distance within each day'
+ const note=flightData.status==='links'?'XContest flights have not synced yet.':flightData.status==='unavailable'?'XContest refresh unavailable. Saved flights show their last check time.':'Public XContest paragliding flights · Sorted by points within each day'
  const newest=visible.find(date=>flightData.days[date]?.flights.some(f=>sites.includes(f.launch)))
  const rows=visible.map(date=>{
   const dayData=flightData.days[date]
   const records=dayData?.flights.filter(f=>sites.includes(f.launch))
+    .sort((a,b)=>(b.points??-Infinity)-(a.points??-Infinity)||b.km-a.km)
   const forecast=external('https://getupdraft.app/overview?valid_date='+date+'&view=map','View Updraft forecast for this day ↗','flight-link')
   const count=records?records.length+' flight'+(records.length===1?'':'s'):'Not synced'
   const dayLabel=(date===dates[0]?'Today · ':date===dates[1]?'Yesterday · ':'')+displayDate(date,true)
