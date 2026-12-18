@@ -339,7 +339,14 @@ time [data-age]{white-space:nowrap}
 }
 
 .flight-day{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:15px 22px;border-top:1px solid var(--line)}
-.flight-day small,.flight-result small{display:block;margin-top:3px}
+.flight-day{color:var(--text);font-size:.96rem;list-style:none}
+.flight-day::-webkit-details-marker{display:none}
+.flight-count{margin-left:auto;color:var(--soft);font-size:.88rem;font-weight:550}
+.flight-group[open] .flight-count,.flight-group[open] .flight-day svg{color:var(--accent)}
+.flight-group[open] .flight-day svg{transform:rotate(180deg)}
+.flight-day svg{color:var(--soft)}
+.flight-sources{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 22px 15px}
+.flight-result small{display:block;margin-top:3px}
 .flight-grid{display:grid;grid-template-columns:minmax(0,1fr) 178px 143px 108px 118px 95px;align-items:center;gap:10px;padding:13px 22px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .flight-grid>*:nth-child(n+4){text-align:right;white-space:nowrap}
 .flight-head{font-size:.81rem;color:var(--soft);padding-block:8px;background:#162639}
@@ -365,6 +372,10 @@ time [data-age]{white-space:nowrap}
  nav a svg{display:none}
  nav a{font-size:clamp(.74rem,3.5vw,.87rem);padding-inline:1px}
  .flight-day,.flight-result{padding:13px}
+ .flight-day,.flight-count{font-size:.81rem;gap:6px}
+ .flight-sources{padding:0 13px 12px}
+ .flight-sources .group{gap:5px}
+ .flight-sources .flight-link{padding:5px 9px}
  .flight-link{font-size:.82rem;padding:6px 12px}
  .flight-result{font-size:clamp(.76rem,3.35vw,.92rem)}
 }

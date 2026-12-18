@@ -428,13 +428,18 @@ function showFlights(){
  const selector=all.length>1?'<select id="launchFilter" class="pill" aria-label="Launch">'+['All',...all].map(l=>'<option value="'+l+'" '+(launchFilter===l?'selected':'')+'>'+(l==='All'?'All launches':l)+'</option>').join('')+'</select>':''
  const days=flightRange==='day'?'<div class="days">'+dates.map((d,i)=>'<button data-flightday="'+d+'" class="'+(flightDate===d?'active':'')+'">'+(i?displayDate(d):'Today')+'</button>').join('')+'</div>':''
  const note=flightData.status==='links'?'Open a launch to see that day’s flights on XContest.':flightData.status==='unavailable'?'XContest refresh unavailable. Saved flights show their last check time.':'Public XContest paragliding flights · Sorted by distance within each day'
+ const newest=visible.find(date=>flightData.days[date]?.flights.some(f=>sites.includes(f.launch)))
  const rows=visible.map(date=>{
   const dayData=flightData.days[date]
   const records=dayData?.flights.filter(f=>sites.includes(f.launch))
   const links=sites.map(l=>external(sourceDay(date,l),l,'flight-link')).join('')
-  const count=records?'<small>'+records.length+' flight'+(records.length===1?'':'s')+' · Checked '+dated(dayData.checked,true)+'</small>':''
-  const detail=flightResults(records)
-  return '<div class="flight-day"><div><strong>'+(date===dates[0]?'Today · ':date===dates[1]?'Yesterday · ':'')+displayDate(date,true)+'</strong>'+count+'</div><div class="group">'+links+'</div></div>'+detail
+  const count=records?records.length+' flight'+(records.length===1?'':'s'):'Not synced'
+  const dayLabel=(date===dates[0]?'Today · ':date===dates[1]?'Yesterday · ':'')+displayDate(date,true)
+  const heading='<strong>'+dayLabel+'</strong><span class="flight-count">'+count+'</span>'
+  const checked=dayData?'<small>Checked '+dated(dayData.checked,true)+'</small>':''
+  const detail='<div class="flight-sources">'+checked+'<div class="group">'+links+'</div></div>'+flightResults(records)
+  if(flightRange==='day')return '<div class="flight-day">'+heading+'</div>'+detail
+  return '<details class="flight-group"'+(date===newest?' open':'')+'><summary class="flight-day">'+heading+icon('down',18)+'</summary>'+detail+'</details>'
  }).join('')
  $('#view').innerHTML='<section class="panel">'+titlebar('flights','Recent flights','<div>'+selector+controls+'</div>')+days+'<div class="hint">'+note+'</div>'+rows+'</section>'
  stamp()
