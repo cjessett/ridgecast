@@ -21,10 +21,11 @@ jobs:
           ids='783SE 421SE SE425 SE234 SE068 782SE KSBA MPWC1 MTIC1 SE053'.split()
           def test(id):
               try:
-                  url=f'https://madis-data.ncep.noaa.gov/madisPublic/cgi-bin/madisXmlPublicDir?time=0&minbck=-120&minfwd=0&recwin=3&timefilter=0&dfltrsel=3&stasel=1&stanam={id}&pvdrsel=0&varsel=2&qctype=0&qcsel=1&xml=1&csvmiss=0'
+                  url=f'https://madis-data.ncep.noaa.gov/madisPublic/cgi-bin/madisXmlPublicDir?time=0&minbck=-59&minfwd=0&recwin=3&timefilter=0&dfltrsel=3&stasel=1&stanam={id}&pvdrsel=0&varsel=2&qctype=0&qcsel=1&xml=1&csvmiss=0'
                   with urllib.request.urlopen(url,timeout=60) as resp:
-                      tree=ET.fromstring(resp.read())
+                      raw=resp.read(); tree=ET.fromstring(raw)
                   records={r.get('var'):(r.get('data_value'),r.get('ObTime'),r.get('QCD')) for r in tree.iter('record') if r.get('shef_id')==id}
+                  if not records: print('RESULT',id,repr(raw[:260]))
                   print('RESULT',id,*[records.get(k) for k in ('V-FF','V-DD','V-T','V-FFGUST')],flush=True)
               except Exception as e: print('RESULT',id,str(e))
           with concurrent.futures.ThreadPoolExecutor(3) as pool:list(pool.map(test,ids))
