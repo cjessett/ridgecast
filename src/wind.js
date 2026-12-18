@@ -1,3 +1,24 @@
+export const extraTalkers={
+ 'AV377':[34.49450,-119.71267,'Summit AV377',3973],
+ '784SE':[34.50062,-119.84216,'Los Padres',2636],
+ '762SE':[34.51060,-119.87838,'Ellwood Ridge',2553],
+ '895SE':[34.49747,-119.82062,'San Pedro Creek',2144],
+ '422SE':[34.49604,-119.78945,'Painted Cave',2085],
+ 'SE422':[34.54395,-119.84160,'Paradise Rd',1054],
+ '686SE':[34.45644,-119.66813,'N Coyote Rd',995],
+ 'SE244':[34.46434,-119.71270,'Mission Creek',980],
+ 'SE054':[34.47607,-119.79747,'San Marcos Rd',795],
+ 'SE505':[34.44555,-119.69512,'Mountain Dr',664],
+ 'SE686':[34.46965,-119.77397,'San Marcos Pass Rd',561],
+ 'SE504':[34.44908,-119.64988,'E Mountain Dr',549],
+ '351SE':[34.46336,-119.74741,'Barger Canyon',491],
+ 'SE493':[34.44154,-119.67319,'Canon View',391],
+ 'SE499':[34.45496,-119.76119,'San Marcos Foothills',271],
+}
+export const foothillIds=new Set(['SE054','SE505','SE686','SE504','351SE','SE493','SE499'])
+export function visibleWind(rows,showFoothills){
+ return rows.filter(s=>showFoothills||!foothillIds.has(s.id))
+}
 export const iemURL='https://mesonet.agron.iastate.edu/api/1/currents.json?wfo=LOX&minutes=180'
 
 export function iemReadings({data},site){

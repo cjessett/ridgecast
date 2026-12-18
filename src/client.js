@@ -295,6 +295,7 @@ const cameraConsole='https://ops.alertcalifornia.org/cam-console/2749'
 const distance=s=>Math.hypot((s.lon-site.loc[1])*.83,s.lat-site.loc[0])
 const windAlert='https://windalert.com/spot/635097'
 const stationTemp=s=>valid(s?.temp)?num(s.temp,'°F'):'—'
+let showFoothills=localStorage.getItem('showFoothills')==='yes'
 let currentCam='Axis-TVHillMontecito1',camMarkers=[],camData=[],windData=[]
 function tempWithTime(s){
  return stationTemp(s)+(s.tempAt&&Date.parse(s.tempAt)!==Date.parse(s.at)?'<small>Temp · '+dated(s.tempAt,true)+'</small>':'')
@@ -305,8 +306,8 @@ function windFlag(s,stale,main){
  return `<span class="flag ${s.id==='782SE'?'west':''} ${stale?'old':''} ${main?'primary':''}">${s.lapse||s.spot?'<em>'+esc(s.name)+'</em>':''}<svg width="40" height="40" viewBox="0 0 40 40" fill="white" stroke="#06090d" stroke-width="2.5" stroke-linejoin="round">${arrow}</svg><b>${valid(s.speed)?speed(s.speed):'—'}</b><small>${stationTemp(s)}</small></span>`
 }
 function stations(data){
- const rows=data.stations.sort((a,b)=>Number(b.id==='783SE')-Number(a.id==='783SE')||Number(!!b.spot)-Number(!!a.spot)||Number(!!b.lapse)-Number(!!a.lapse)||distance(a)-distance(b))
- windData=rows
+ windData=data.stations
+ const rows=visibleWind(windData,showFoothills).sort((a,b)=>Number(b.id==='783SE')-Number(a.id==='783SE')||Number(!!b.spot)-Number(!!a.spot)||Number(!!b.lapse)-Number(!!a.lapse)||distance(a)-distance(b))
  const lc=rows.find(s=>s.id==='783SE'&&valid(s.speed))
  $('#featured').innerHTML=`<button data-focus="783SE" class="focus" ${lc?'':'disabled'}><span><strong>La Cumbre</strong><small>783SE · SCE-3456</small></span>${lc?`<span>${wind([lc.speed,lc.deg])}<small>${valid(lc.gust)?'Gust '+speed(lc.gust)+' '+unit:'Wind · '+unit}</small></span><b>${tempWithTime(lc)}</b><small>${dated(lc.at,true)}</small>`:'<small>Observation unavailable</small>'}</button>${external(windAlert,'WindAlert','pill')}`
  const times=rows.filter(s=>valid(s.speed)).map(s=>Date.parse(s.at)).filter(valid)
@@ -321,7 +322,7 @@ function stations(data){
   const main=s.id==='783SE'
   const pin=windFlag(s,stale,main)
   const icon=L.divIcon({className:'mapicon',html:pin,iconSize:[62,48],iconAnchor:[20,20]})
-  return L.marker([s.lat,s.lon],{icon,title:s.alias?s.name+' · '+s.alias:s.name,alt:s.name,riseOnHover:true,zIndexOffset:main?2000:s.spot?1400:s.lapse?1000:0}).addTo(map).bindPopup(`<strong>${esc(s.name)}</strong> · ${esc(s.id)}<br>${valid(s.speed)?(s.speed<.5?'Calm':bearing(s.deg)+' '+speed(s.speed)+' '+unit):'Wind unavailable'} ${valid(s.gust)?'gusting '+speed(s.gust):''} · ${tempWithTime(s)}<br>${dated(s.at)||'Time unavailable'}<br>${esc(s.source)}${s.spot?'<br>'+external('https://windalert.com/spot/'+s.spot,'WindAlert · '+s.alias):''}`)
+  return L.marker([s.lat,s.lon],{icon,stationId:s.id,title:s.alias?s.name+' · '+s.alias:s.name,alt:s.name,riseOnHover:true,zIndexOffset:main?2000:s.spot?1400:s.lapse?1000:0}).addTo(map).bindPopup(`<strong>${esc(s.name)}</strong> · ${esc(s.id)}${Object.hasOwn(extraTalkers,s.id)?' · '+ft(extraTalkers[s.id][3])+' MSL':''}<br>${valid(s.speed)?(s.speed<.5?'Calm':bearing(s.deg)+' '+speed(s.speed)+' '+unit):'Wind unavailable'} ${valid(s.gust)?'gusting '+speed(s.gust):''} · ${tempWithTime(s)}<br>${dated(s.at)||'Time unavailable'}<br>${esc(s.source)}${s.spot?'<br>'+external('https://windalert.com/spot/'+s.spot,'WindAlert · '+s.alias):''}`)
  })
  if(!map.fitOnce&&rows.length){
   if(key==='sb')fitLocal()
@@ -330,7 +331,7 @@ function stations(data){
 }
 function fitLocal(){
  if(!map)return
- const points=windData.filter(s=>s.lapse||s.spot).map(s=>[s.lat,s.lon])
+ const points=visibleWind(windData,showFoothills).filter(s=>s.lapse||s.spot).map(s=>[s.lat,s.lon])
  if(!points.length)points.push([34.50136,-119.72547],[34.42611,-119.84361],[34.4614,-119.649])
  points.push([34.399,-119.712])
  map.fitBounds(points,{padding:[42,62],maxZoom:13,animate:false})
@@ -370,7 +371,7 @@ async function live(rev){
  <div id="featured">${loading('La Cumbre')}</div>
  <div id="windStatus" class="muted" role="status" style="padding:0 1rem;line-height:2;font-size:.82rem"></div>
  <div id="map"></div><div class="mapbar"><div class="group"><button class="pill" data-focus="local">SB stations</button><button class="pill" data-focus="launch">${site.peak}</button></div>
- <div class="group"><label><input type="checkbox" id="showWind" checked> Wind · ${unit}</label><label><input type="checkbox" id="showCams" checked> Cameras</label></div></div>
+ <div class="group"><label><input type="checkbox" id="showWind" checked> Wind · ${unit}</label><label><input type="checkbox" id="showFoothills" ${showFoothills?'checked':''}> Extra foothills</label><label><input type="checkbox" id="showCams" checked> Cameras</label></div></div>
  </section>
  <section class="panel" id="camPanel">${titlebar('camera','Mountain cameras',external(cameraConsole,'ALERTCalifornia | UC San Diego'))}<div id="cameras">${loading('cameras')}</div></section>
  <section class="panel">${titlebar('flights','SLOFD',external(slofd,'Open slofd ↗','pill'))}</section>
@@ -740,7 +741,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.focus==='local')fitLocal()
  if(b.dataset.focus==='launch'&&map)map.setView(site.loc,12)
  if(b.dataset.focus==='783SE'&&map){
-  const m=markers[windData.findIndex(s=>s.id==='783SE')]
+  const m=markers.find(m=>m.options.stationId==='783SE')
   if(m){$('#showWind').checked=true;$('#map').classList.remove('hidewind');map.setView(m.getLatLng(),13);m.openPopup()}
  }
  if(b.dataset.station&&map){
@@ -757,6 +758,15 @@ document.addEventListener('change',e=>{
  if(e.target.id==='historyDate')selectHistory(e.target.value)
  if(e.target.id==='launchFilter'){launchFilter=e.target.value;showFlights()}
  if(e.target.id==='camSelect')cameraPanel(e.target.value)
+ if(e.target.id==='showFoothills'){
+  showFoothills=e.target.checked
+  localStorage.setItem('showFoothills',showFoothills?'yes':'no')
+  if(showFoothills){
+   $('#showWind').checked=true
+   $('#map')?.classList.remove('hidewind')
+  }
+  if(windData.length)stations({stations:windData})
+ }
  if(e.target.id==='showWind')$('#map')?.classList.toggle('hidewind',!e.target.checked)
  if(e.target.id==='showCams')$('#map')?.classList.toggle('hidecams',!e.target.checked)
  if(e.target.id==='altitude'){altitude=+e.target.value;compareRows()}if(e.target.id==='hour'){hour=+e.target.value;load('weather').then(d=>{if(tab==='overview'){const x=$('#weekDays').scrollLeft;$('#main').innerHTML=week(d);bindSlider('weekDays',x)}})}})

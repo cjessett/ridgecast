@@ -1,4 +1,4 @@
-import {iemURL,iemReadings,mergeStations} from './wind.js'
+import {extraTalkers,iemURL,iemReadings,mergeStations} from './wind.js'
 import {SITES,MODELS,getWeather,messages} from './weather.js'
 const valid=Number.isFinite
 const cameraRoot='https://cameras.alertcalifornia.org/public-camera-data/'
@@ -52,6 +52,7 @@ async function cameras(site){
  return {cams}
 }
 export const lapseLocations={
+ ...extraTalkers,
  '782SE':[34.51856,-119.79175,'Santa Ynez Crest'],
  SE425:[34.47038,-119.76220,'Via Gaitero'],
  '783SE':[34.50136,-119.72547,'La Cumbre'],

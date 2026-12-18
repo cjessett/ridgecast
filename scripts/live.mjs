@@ -1,11 +1,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { mergeStations } from '../src/wind.js'
+import { extraTalkers, mergeStations } from '../src/wind.js'
 import { SITES } from '../src/weather.js'
 import worker, { lapseLocations } from '../src/server.js'
 
 const ids=Object.keys(lapseLocations)
+const madisIds=ids.filter(id=>!Object.hasOwn(extraTalkers,id))
 const keys=Object.keys(SITES)
 mkdirSync('public/data',{recursive:true})
 // Cache shared upstream responses once per build across all three sites.
@@ -20,12 +21,11 @@ async function snapshot(path){
  return res.json()
 }
 const [direct,regional,extras]=await Promise.all([
- promisify(execFile)('python3',['scripts/madis.py',...ids],{timeout:180000})
+ promisify(execFile)('python3',['scripts/madis.py',...madisIds],{timeout:180000})
    .then(r=>JSON.parse(r.stdout)).catch(e=>{console.warn(e.message);return []}),
  Promise.all(keys.map(k=>snapshot('wind/'+k))),
  Promise.all(['cams','video','report'].map(snapshot))
 ])
-const byId=new Map(direct.map(s=>[s.id,s]))
 const generatedAt=Date.now()
 function save(name,data){
  writeFileSync('public/data/'+name+'.json',JSON.stringify({...data,generatedAt}))

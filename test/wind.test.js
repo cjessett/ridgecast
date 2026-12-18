@@ -24,3 +24,12 @@ test('regional updates match airport ID and convert knots to mph',()=>{
  assert.equal(result[0].id,'KSBA')
  assert.equal(Math.round(result[0].speed*10),115)
 })
+
+import {extraTalkers,visibleWind} from '../src/wind.js'
+test('foothill visibility preserves all reports across updates',()=>{
+ const rows=Object.entries(extraTalkers).map(([id,[lat,lon,name]])=>({id,lat,lon,name,at:old.at,speed:1,lapse:true}))
+ const reports=mergeStations([[old,...rows],[{id:'SE505',speed:7,at:fresh.at}]],now)
+ assert.deepEqual(visibleWind(reports,false).map(s=>s.id),['783SE','AV377','784SE','762SE','895SE','422SE','SE422','686SE','SE244'])
+ assert.equal(visibleWind(reports,true).length,16)
+ assert.equal(visibleWind(reports,true).find(s=>s.id==='SE505').speed,7)
+})
