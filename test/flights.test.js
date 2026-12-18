@@ -13,3 +13,15 @@ test('only complete public local flights appear once across pages',async()=>{
  await assert.rejects(dayFlights('2026-12-16',async()=>({error:{}})))
  assert.deepEqual(await dayFlights('2026-12-16',async()=>({items:[],list:{numberItems:0}})),[])
 })
+import {normalizeFlight} from '../scripts/flights.mjs'
+import {launchCodes} from '../src/weather.js'
+test('each hotspot ID resolves to the requested name and takes precedence over ambiguous names',()=>{
+ assert.deepEqual(Object.keys(launchCodes),['EJ Bowl','VOR','Skyport','Nuthouse'])
+ const row={league:{flight:{link:'https://www.xcontest.org/world/en/flights/detail:test/16.12.2026/19:00'}}}
+ for(const [name,id] of Object.entries(launchCodes)){
+  row.takeoff={countryIso:'US',link:'https://www.xcontest.org/world/en/hotspots?detail#filter[date]=2026-12-16@filter[site]='+id+'@filter[catg]=FAI3'}
+  assert.equal(normalizeFlight(row).launch,name)
+ }
+ row.takeoff={countryIso:'US',name:'VOR',link:'https://www.xcontest.org/world/en/hotspots?detail#filter[site]=other'}
+ assert.equal(normalizeFlight(row),null)
+})

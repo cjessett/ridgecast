@@ -394,18 +394,15 @@ async function live(rev){
  }
  sync()
 }
-const launchCodes={'EJ Bowl':'MzA3MA.i-Dv49EdvLvP',Skyport:'MjAxMw.NLNIO60jT8y_',VOR:'NTM3Ng.MUwwVm8qOWcG',Nuthouse:'Mzk3NA.nyJCEVt1_2_F'}
-const localLaunches={sb:['EJ Bowl','Skyport','VOR'],ojai:['Nuthouse'],pine:['Pine Mountain']}
 let launchFilter='All',flightRange='week',flightDate=dateKey(),flightData
 function sourceDay(date,name){
  const season=+date.slice(0,4)+(date.slice(5,7)>='10'?1:0)
  const current=+dateKey().slice(0,4)+(dateKey().slice(5,7)>='10'?1:0)
  const root='https://www.xcontest.org/'+(season===current?'':season+'/')+'world/en/'
- return launchCodes[name]?root+'hotspots?detail#filter[date]='+date+'@filter[catg]=FAI3@filter[site]='+launchCodes[name]:
-  root+'flights/daily-score-pg/#filter[date]='+date+'@filter[country]=US'
+ return root+'hotspots?detail#filter[date]='+date+'@filter[catg]=FAI3@filter[site]='+launchCodes[name]
 }
 function showFlights(){
- const all=localLaunches[key],sites=launchFilter==='All'?all:[launchFilter]
+ const all=Object.keys(launchCodes),sites=launchFilter==='All'?all:[launchFilter]
  const start=Date.parse(dateKey()+'T12:00Z')
  const dates=Array.from({length:7},(_,i)=>dateKey(new Date(start-i*86400000)))
  if(!dates.includes(flightDate))flightDate=dates[0]
@@ -417,12 +414,12 @@ function showFlights(){
  const rows=visible.map(date=>{
   const dayData=flightData.days[date]
   const records=dayData?.flights.filter(f=>sites.includes(f.launch))
-  const links=sites.map(l=>external(sourceDay(date,l),launchCodes[l]?l:'US daily scores','flight-link')).join('')
+  const links=sites.map(l=>external(sourceDay(date,l),l,'flight-link')).join('')
   const count=records?'<small>'+records.length+' flight'+(records.length===1?'':'s')+' · Checked '+dated(dayData.checked,true)+'</small>':''
-  const detail=records?.map(f=>'<a class="flight-result" href="'+esc(f.link)+'" target="_blank" rel="noopener"><span><b>'+esc(f.pilot)+'</b><small>'+esc(f.launch)+' · '+esc(f.glider)+'</small></span><span>'+dated(f.at,true)+'</span><b>'+(valid(f.km)?(f.km*.621371).toFixed(1)+' mi':'—')+'</b></a>').join('')||''
+  const detail=records?.map(f=>'<a class="flight-result" href="'+esc(f.link)+'" target="_blank" rel="noopener"><span><b>'+esc(f.pilot)+'</b><small>'+esc(f.launch)+(f.glider?' · '+esc(f.glider):'')+'</small></span><span>'+dated(f.at,true)+'</span><b>'+(valid(f.km)?(f.km*.621371).toFixed(1)+' mi':'—')+'</b></a>').join('')||''
   return '<div class="flight-day"><div><strong>'+(date===dates[0]?'Today · ':date===dates[1]?'Yesterday · ':'')+displayDate(date,true)+'</strong>'+count+'</div><div class="group">'+links+'</div></div>'+detail
  }).join('')
- $('#view').innerHTML='<section class="panel">'+titlebar('flights','Recent flights','<div>'+selector+controls+'</div>')+days+'<div class="hint">'+note+(key==='pine'?' Pine Mountain is filtered by launch name. The link opens US scores.':'')+'</div>'+rows+'</section>'
+ $('#view').innerHTML='<section class="panel">'+titlebar('flights','Recent flights','<div>'+selector+controls+'</div>')+days+'<div class="hint">'+note+'</div>'+rows+'</section>'
  stamp()
 }
 async function flights(rev){

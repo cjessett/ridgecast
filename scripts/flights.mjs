@@ -1,3 +1,4 @@
+import {launchCodes} from '../src/weather.js'
 import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs'
 import {setTimeout as delay} from 'node:timers/promises'
 import {pathToFileURL} from 'node:url'
@@ -10,8 +11,8 @@ export function flightURL(date,start,key){
 export function normalizeFlight(item){
  if(item.league?.flight?.isPublic===false||item.league?.flight?.isActive===false)return null
  const launch=String(item.takeoff?.name||'').trim()
- const sites={'ej bowl':'EJ Bowl','skyport':'Skyport','vor':'VOR','nuthouse':'Nuthouse','pine mountain':'Pine Mountain','pine mountain south':'Pine Mountain'}
- const name=sites[launch.toLowerCase()]
+ const siteId=decodeURIComponent(item.takeoff?.link||'').match(/filter\[site\]=([^@&#]+)/)?.[1]
+ const name=Object.keys(launchCodes).find(n=>siteId?siteId===launchCodes[n]:launch.toLowerCase()===n.toLowerCase())
  if(!name||item.takeoff?.countryIso!=='US')return null
  const link=item.league?.flight?.link
  if(!/^https:\/\/www\.xcontest\.org\/(?:\d{4}\/)?world\/en\/flights\/detail:[^\s]+$/.test(link))return null
@@ -23,7 +24,8 @@ export async function dayFlights(date,read){
  const rows=new Map()
  for(let start=0;start<5000;){
   const data=await read(date,start)
-  if(data.error||!Array.isArray(data.items)||!Number.isInteger(data.list?.numberItems)||data.list.numberItems<0)throw Error('Unavailable')
+  if(data.error)throw Error('API rejected the request')
+  if(!Array.isArray(data.items)||!Number.isInteger(data.list?.numberItems)||data.list.numberItems<0)throw Error('Unavailable')
   for(const item of data.items){
    const f=normalizeFlight(item)
    if(f)rows.set(f.link,f)
@@ -55,8 +57,10 @@ async function update(){
     })
     out.days[date]={flights,checked:Date.now()}
     console.log('Flights',date,flights.length)
-   }catch{
-    console.warn('XContest unavailable. Retaining previous results and stopping requests.')
+   }catch(error){
+    const reason=/^(HTTP [0-9]{3}|API rejected the request|Unavailable|Incomplete day)$/.test(error.message)?error.message:error.name
+    console.warn('XContest unavailable',reason,'Retaining previous results and stopping requests.')
+
     out.retryAfter=Date.now()+12*3600000
     break
    }

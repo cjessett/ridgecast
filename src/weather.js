@@ -1,3 +1,4 @@
+export const launchCodes={'EJ Bowl':'MzA3MA.i-Dv49EdvLvP',VOR:'NTM3Ng.MUwwVm8qOWcG',Skyport:'MjAxMw.NLNIO60jT8y_',Nuthouse:'Mzk3NA.nyJCEVt1_2_F'}
 export const SITES={
  sb:{name:'Santa Barbara',peak:'La Cumbre Peak',feet:3997,loc:[34.4944,-119.7125],low:[34.450,-119.714],valley:'Santa Barbara foothills',levels:[3000,5000]},
  ojai:{name:'Ojai',peak:'Nuthouse',feet:1719,loc:[34.486,-119.291],levels:[3000,5000]},
