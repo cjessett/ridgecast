@@ -401,21 +401,32 @@ function sourceDay(date,name){
  const root='https://www.xcontest.org/'+(season===current?'':season+'/')+'world/en/'
  return root+'hotspots?detail#filter[date]='+date+'@filter[catg]=FAI3@filter[site]='+launchCodes[name]
 }
+const flightIcons={
+ FREE_FLIGHT:'data:image/gif;base64,R0lGODlhEgASAPe5ANJZAtZeBdZdBNZdA9diC9RbAtRaAtdfB9dgCNVbAsDAwOrq6thmEeHh4fzz7fb29v36+dhlENdfBtx0KKWlpcdPAvvw6NNZArQ/AQ8PD9ZgCI2NjddhCt13LKAtAa45AdhiDO/Bn9eJWPDw8OacZdFYAtyERtjY2J+fn9twIfbcyeONTs5VAvTTutdgCfjl1tlpFs5yOslQAqk9EPz07deBSdJYArROH/nr4qQxAfbaxvTWwMtaEfLVw+3Mt/z49//+/f/+/uWUWuGyme/Jrt14LduXbaMwAeijca05AeOPUOaaY/XYwuG1oL9xU6EuAdGKZ/LJq9GIYdaOZ61EGcBKBKo3BP79/bVAAfDEo9BXAttyJNloFfTUvOeofMxUAvz49tdhCfTTu/PPtdptHffcyspSAt57M8tTAvbdyrVQIuCDP71aKKU4EN+3puKNTr1hN7M+BOW1mdtwIr1GAf/9/LtEAffo37M+Afzy69xzJt56MuzKt7ZXLr1pRtOIXuu5mM1UAtqwotpvHt12K+mndvbbx+uvhKg0AcJ6Yfv08LNULt17MeKKSstSAt16MNp7OOWZYdlpF9hkD9txI8FKAe+/nN5+ONlmEuOlfN+FQ8t/W/jp3uvTyb5HAe22jqEtAfLQt9x1Kac6EMVOAspRAsJLAeikct2ddu6+ms9WArpIB913LdhkDubKwLZHEOKJSclRAt+CPeWWXdloFLU/AdZcAgAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAALkALAAAAAASABIAAAj/AHPlUrGEERdaCBNiorQilMBcqbZIIhDAli0WpmINEGDggiojucoQimDRYgEMfoYoATHAFgBPTSJNKpWgoi0DM37gqnPJ5pdFg9hAEaEBga0Co67gwgWLg0lQmsA0GCGGgYALT+4wyUMiQktbHnZQuJVhwSwXjqg4EAXJwiOnYNNsuHXrBIlWdDa10EMKlQ4NgRIcQfIAhQILewh8kHOITAk7PgBNEWFlgokQlhysOZCD0xsGtvA4CTKVTwcAB2xlMhTmBo0iqT+4GluWlcUSVXp4+TNmgkUMnebW7VDSjBpFOLKkaFlBSmEFL87YBNAGAi4gsioCkHH5Ew8hIEy+PLKOq5HRmwCM9ulCS4LFCjWinJrjviQaRIJyFUoggKMNAjAQUJIWlSSRyENExLAKFrU06GAtccDhhkABAQA7',
+ FREE_TRIANGLE:'data:image/gif;base64,R0lGODlhEgASAPexAAF/FgStKAKsJgGnIwOtJwmvLP7//hazNwGoJAAAAAGhIQGfIQBeCgGqJP3+/WDLdwWtKA2wLyy6Shq0Og6wMCS3Q8DoyAqvLQGVHUObURGxMw5+HwauKZq+ngGlIwGpJA6xMAB0EgByESO3Qiq6SAGdIIezjAGiIiK3Qenv6/P79VnJcKXisqfis6Lhrx21PR+2P8DBwPn8+QGLGr7qx/r9+2LLednu3RmFKUbCX7Dlu97y4g+xMcDaxD+MSAiuK0uNUje9Uzq/Vg9rGdfy3eL25vr6+gNvEwBfCxgYGDs7OwF5FD/AW/T09G7QggBcCgBpDgahJQGZHhu0O0+xYfH6806cWtPr1xazNgGKGTq+VgBwEYjIkwGNGgGTHQqvLCu6STC7Tie4RS26SgywLrLmvZbdpQGmIyCBLoPFjwBhC+z571PHazG8TgwMDKfVr8bszgBmDfX69onYmsnt0U3FZ8zu0+Xl5fD38fL79AxsFyq5SAGUHQeuKsLCwsrizhizOUOjU7fnwcPZxgGCFwSGG2LMeP7+/hiFKAaFHBSyNdTU1ABfCgF9FYDVkoLWlFWiYe/68dz04ZfInxGhLULBXIzZnJzfqwGOG8TgyHh4eAGBFia4RdTx2hmRLkzFZRezOFXHbZbMn5rNowGgIQGRHB62PgNiDuDz5D+BREOtVmnJfCi5R0qiWBOyNAGsJf///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAALEALAAAAAASABIAAAj/AGPFomMjjCJXCBNqEMPGgsBYlyocuBDglcUGChYgeNWAFJdYdsbwsEjylZcNGVS56uOhUCZDE0qSDNEBFiwdLwJI8SGkgMwFhJ7YtPmgwIAhEgiQHJBFBCQ8Q2E9iPAKCZiMCDAsQXPFQJk5NltI+PGKAQyUgRC9MUCk0oQvrWAxOSCgLIWasBxUcVIBUIASpxw4KhBAAIMAUQW1wVCKTyIgMiI9AsWBEYVDQ9cYqHFD1KQ/dxalMHNADYo0Nl2MiFCHBSpYTRIkUJInR5w9UUho4aShwRkCXeQYcZMgiYpQUIIQEMABQl2LM0bt8KMpBg1WelaQkWnxBKVVkop0MPo0IBUcLBC4vxrgAYSpKReODIpl6cOr5dwRKMC0xcRDC1R4sgkABBbYCA5W9CBQQAA7',
+ FAI_TRIANGLE:'data:image/gif;base64,R0lGODlhEgASAPeaAAKPuAFyngSSuwF0oAWSuwyVvRCXvgKLtQFum/7///r9/gKQuReawAKFrwFtmgaTuxOYvwKIsgeTuwAAAPX7/B+ewhucwRWZv/b7/AJ7prjg7Mbm7wqUvAuVvIexx/D1+AKDrgiUvAFmk0CAowKFsAFkkjioyAF5pEGtyxl7pAF1oUCIq7rb5szp8RycwTSmyCyjxcHBwcTY4yGewgFbiTqMr5vU5AORuhaZwMDZ5L7Y477j7aTS4e33+i+kxozN3wR4o57V5TWgwYjB1eLi4tft9J6engKKtO/3+t7q8MPg6mK71AFciwKOt9zw9UyiwVCzzwKNtgcHByWgw0+Xtlq30p3U5G/A1xKYvn2uxQKMtQ2WvRGXvjupyc/j6wUFBQFolZWVlQFrmAJ+qcro8DqHqmS71SihxAKOuMDi7Oz1+FCkwkaaujGlx9Hr8wKMtv3+/k2yzl240xBokvX6+wKHsfz+/oiyyAdij7vh7QKErgFxnQqVvRmErCmTt8Dj7dHR0Vu20WSduWO71FS10QFgjqioqESLrcTd6AKEr/j8/SSgwxmbwA1hjT+rygRkkdXr8pzU5PL5+3HB2AKJswFbihSZvy2kxv///wKRuv///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAJoALAAAAAASABIAAAj/ADVpIjOozQVLCBNiOUPoj0BNVqYw6EDgQJ0FAjJlWgAADaUhmlpcMqARhIMaT/iE0KhRCxBESyywROABE6YNODKy1LOiCweWJT7YxARFAstMTeZc0pmpUBKbCVAUOJqJySWWiWio6VEkwRUuVCtd3Yggi4IXEnhgcLGSpdhMBzLgwRBp0ZsBSDQ0aCCAQCaxJsvokOSD5IlDCSApCcSBgFiaNp0UGDBAjCBMRsJgMrNFrAihNhVRoEAHTowJEwzlsVAJhgovNhU4ugABAAsiUr4A0lChkokjfna4mTTDbwM2dmLLMdCoSoEDmRgw6qARAAkhNoLEqTBmxAYGD6hWJo/ywBKECI9kaPoBIJOAG+IBRMgA5s7DNGv6DAjAv/+eFFTkIFBAADs='
+}
 function flightType(type){
  if(!type)return '—'
- return type.toLowerCase().replace(/[_-]+/g,' ').replace(/\bfai\b/g,'FAI').replace(/^./,c=>c.toUpperCase())
+ const code=type==='FLAT_TRIANGLE'?'FREE_TRIANGLE':type
+ const label=code==='FREE_TRIANGLE'?'Flat triangle':type.toLowerCase().replace(/[_-]+/g,' ').replace(/\bfai\b/g,'FAI').replace(/^./,c=>c.toUpperCase())
+ return Object.hasOwn(flightIcons,code)?`<img src="${flightIcons[code]}" width="18" height="18" alt="${esc(label)}" title="${esc(label)}">`:esc(label)
+}
+function takeoffTime(at){
+ if(!at||!valid(Date.parse(at)))return '—'
+ return `<time datetime="${esc(at)}">${localTime(new Date(at))}</time>`
 }
 function flightResults(records){
  if(!records?.length)return ''
  const metric=(value,unit='')=>valid(value)?value.toFixed(2)+unit:'—'
- const head='<div class="flight-grid flight-head" aria-hidden="true"><span>Pilot · Launch · Glider</span><span>Takeoff</span><span>Flight type</span><span>Distance</span><span>Avg speed</span><span>Points</span></div>'
+ const head='<div class="flight-grid flight-head" aria-hidden="true"><span>Pilot</span><span>Takeoff</span><span>Flight type</span><span>Distance</span><span>Points</span><span>Speed</span></div>'
  return head+records.map(f=>`<a class="flight-grid flight-result" href="${esc(f.link)}" target="_blank" rel="noopener">
   <span class="flight-pilot"><b>${esc(f.pilot)}</b><small>${esc(f.launch)}${f.glider?' · '+esc(f.glider):''}</small></span>
-  <span class="flight-time">${dated(f.at,true)||'—'}</span>
-  <span class="flight-type">${esc(flightType(f.routeType))}</span>
+  <span class="flight-time">${takeoffTime(f.at)}</span>
+  <span class="flight-type">${flightType(f.routeType)}</span>
   <b aria-label="Distance ${metric(f.km,' km')}">${metric(f.km,' km')}</b>
-  <span aria-label="Average speed ${metric(f.avgSpeedKph,' km/h')}">${metric(f.avgSpeedKph,' km/h')}</span>
   <span aria-label="Points ${metric(f.points)}">${metric(f.points,' pts')}</span>
+  <span aria-label="Average speed ${metric(f.avgSpeedKph,' km/h')}">${metric(f.avgSpeedKph,' km/h')}</span>
  </a>`).join('')
 }
 function showFlights(expanded=null){
