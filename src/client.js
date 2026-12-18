@@ -395,12 +395,6 @@ async function live(rev){
  sync()
 }
 let launchFilter='All',flightRange='week',flightDate=dateKey(),flightData
-function sourceDay(date,name){
- const season=+date.slice(0,4)+(date.slice(5,7)>='10'?1:0)
- const current=+dateKey().slice(0,4)+(dateKey().slice(5,7)>='10'?1:0)
- const root='https://www.xcontest.org/'+(season===current?'':season+'/')+'world/en/'
- return root+'hotspots?detail#filter[date]='+date+'@filter[catg]=FAI3@filter[site]='+launchCodes[name]
-}
 const flightIcons={
  FREE_FLIGHT:'data:image/gif;base64,R0lGODlhEgASAPe5ANJZAtZeBdZdBNZdA9diC9RbAtRaAtdfB9dgCNVbAsDAwOrq6thmEeHh4fzz7fb29v36+dhlENdfBtx0KKWlpcdPAvvw6NNZArQ/AQ8PD9ZgCI2NjddhCt13LKAtAa45AdhiDO/Bn9eJWPDw8OacZdFYAtyERtjY2J+fn9twIfbcyeONTs5VAvTTutdgCfjl1tlpFs5yOslQAqk9EPz07deBSdJYArROH/nr4qQxAfbaxvTWwMtaEfLVw+3Mt/z49//+/f/+/uWUWuGyme/Jrt14LduXbaMwAeijca05AeOPUOaaY/XYwuG1oL9xU6EuAdGKZ/LJq9GIYdaOZ61EGcBKBKo3BP79/bVAAfDEo9BXAttyJNloFfTUvOeofMxUAvz49tdhCfTTu/PPtdptHffcyspSAt57M8tTAvbdyrVQIuCDP71aKKU4EN+3puKNTr1hN7M+BOW1mdtwIr1GAf/9/LtEAffo37M+Afzy69xzJt56MuzKt7ZXLr1pRtOIXuu5mM1UAtqwotpvHt12K+mndvbbx+uvhKg0AcJ6Yfv08LNULt17MeKKSstSAt16MNp7OOWZYdlpF9hkD9txI8FKAe+/nN5+ONlmEuOlfN+FQ8t/W/jp3uvTyb5HAe22jqEtAfLQt9x1Kac6EMVOAspRAsJLAeikct2ddu6+ms9WArpIB913LdhkDubKwLZHEOKJSclRAt+CPeWWXdloFLU/AdZcAgAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAALkALAAAAAASABIAAAj/AHPlUrGEERdaCBNiorQilMBcqbZIIhDAli0WpmINEGDggiojucoQimDRYgEMfoYoATHAFgBPTSJNKpWgoi0DM37gqnPJ5pdFg9hAEaEBga0Co67gwgWLg0lQmsA0GCGGgYALT+4wyUMiQktbHnZQuJVhwSwXjqg4EAXJwiOnYNNsuHXrBIlWdDa10EMKlQ4NgRIcQfIAhQILewh8kHOITAk7PgBNEWFlgokQlhysOZCD0xsGtvA4CTKVTwcAB2xlMhTmBo0iqT+4GluWlcUSVXp4+TNmgkUMnebW7VDSjBpFOLKkaFlBSmEFL87YBNAGAi4gsioCkHH5Ew8hIEy+PLKOq5HRmwCM9ulCS4LFCjWinJrjviQaRIJyFUoggKMNAjAQUJIWlSSRyENExLAKFrU06GAtccDhhkABAQA7',
  FREE_TRIANGLE:'data:image/gif;base64,R0lGODlhEgASAPexAAF/FgStKAKsJgGnIwOtJwmvLP7//hazNwGoJAAAAAGhIQGfIQBeCgGqJP3+/WDLdwWtKA2wLyy6Shq0Og6wMCS3Q8DoyAqvLQGVHUObURGxMw5+HwauKZq+ngGlIwGpJA6xMAB0EgByESO3Qiq6SAGdIIezjAGiIiK3Qenv6/P79VnJcKXisqfis6Lhrx21PR+2P8DBwPn8+QGLGr7qx/r9+2LLednu3RmFKUbCX7Dlu97y4g+xMcDaxD+MSAiuK0uNUje9Uzq/Vg9rGdfy3eL25vr6+gNvEwBfCxgYGDs7OwF5FD/AW/T09G7QggBcCgBpDgahJQGZHhu0O0+xYfH6806cWtPr1xazNgGKGTq+VgBwEYjIkwGNGgGTHQqvLCu6STC7Tie4RS26SgywLrLmvZbdpQGmIyCBLoPFjwBhC+z571PHazG8TgwMDKfVr8bszgBmDfX69onYmsnt0U3FZ8zu0+Xl5fD38fL79AxsFyq5SAGUHQeuKsLCwsrizhizOUOjU7fnwcPZxgGCFwSGG2LMeP7+/hiFKAaFHBSyNdTU1ABfCgF9FYDVkoLWlFWiYe/68dz04ZfInxGhLULBXIzZnJzfqwGOG8TgyHh4eAGBFia4RdTx2hmRLkzFZRezOFXHbZbMn5rNowGgIQGRHB62PgNiDuDz5D+BREOtVmnJfCi5R0qiWBOyNAGsJf///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAALEALAAAAAASABIAAAj/AGPFomMjjCJXCBNqEMPGgsBYlyocuBDglcUGChYgeNWAFJdYdsbwsEjylZcNGVS56uOhUCZDE0qSDNEBFiwdLwJI8SGkgMwFhJ7YtPmgwIAhEgiQHJBFBCQ8Q2E9iPAKCZiMCDAsQXPFQJk5NltI+PGKAQyUgRC9MUCk0oQvrWAxOSCgLIWasBxUcVIBUIASpxw4KhBAAIMAUQW1wVCKTyIgMiI9AsWBEYVDQ9cYqHFD1KQ/dxalMHNADYo0Nl2MiFCHBSpYTRIkUJInR5w9UUho4aShwRkCXeQYcZMgiYpQUIIQEMABQl2LM0bt8KMpBg1WelaQkWnxBKVVkop0MPo0IBUcLBC4vxrgAYSpKReODIpl6cOr5dwRKMC0xcRDC1R4sgkABBbYCA5W9CBQQAA7',
@@ -438,17 +432,17 @@ function showFlights(expanded=null){
  const controls='<div class="switch" role="group" aria-label="Flight period">'+[['week','Last 7 days'],['day','Daily']].map(([id,label])=>'<button data-period="'+id+'" aria-pressed="'+(flightRange===id)+'">'+label+'</button>').join('')+'</div>'
  const selector=all.length>1?'<select id="launchFilter" class="pill" aria-label="Launch">'+['All',...all].map(l=>'<option value="'+l+'" '+(launchFilter===l?'selected':'')+'>'+(l==='All'?'All launches':l)+'</option>').join('')+'</select>':''
  const days=flightRange==='day'?'<div class="days">'+dates.map((d,i)=>'<button data-flightday="'+d+'" class="'+(flightDate===d?'active':'')+'">'+(i?displayDate(d):'Today')+'</button>').join('')+'</div>':''
- const note=flightData.status==='links'?'Open a launch to see that day’s flights on XContest.':flightData.status==='unavailable'?'XContest refresh unavailable. Saved flights show their last check time.':'Public XContest paragliding flights · Sorted by distance within each day'
+ const note=flightData.status==='links'?'XContest flights have not synced yet.':flightData.status==='unavailable'?'XContest refresh unavailable. Saved flights show their last check time.':'Public XContest paragliding flights · Sorted by distance within each day'
  const newest=visible.find(date=>flightData.days[date]?.flights.some(f=>sites.includes(f.launch)))
  const rows=visible.map(date=>{
   const dayData=flightData.days[date]
   const records=dayData?.flights.filter(f=>sites.includes(f.launch))
-  const links=sites.map(l=>external(sourceDay(date,l),l,'flight-link')).join('')
+  const forecast=external('https://getupdraft.app/overview?valid_date='+date+'&view=map','Updraft forecast ↗','flight-link')
   const count=records?records.length+' flight'+(records.length===1?'':'s'):'Not synced'
   const dayLabel=(date===dates[0]?'Today · ':date===dates[1]?'Yesterday · ':'')+displayDate(date,true)
   const heading='<strong>'+dayLabel+'</strong><span class="flight-count">'+count+'</span>'
   const checked=dayData?'<small>Checked '+dated(dayData.checked,true)+'</small>':''
-  const detail='<div class="flight-sources">'+checked+'<div class="group">'+links+'</div></div>'+flightResults(records)
+  const detail='<div class="flight-sources">'+checked+'<div class="group">'+forecast+'</div></div>'+flightResults(records)
   if(flightRange==='day')return '<div class="flight-day">'+heading+'</div>'+detail
   const open=expanded?expanded.has(date):date===newest
   return '<details class="flight-group" data-date="'+date+'"'+(open?' open':'')+'><summary class="flight-day">'+heading+icon('down',18)+'</summary>'+detail+'</details>'
