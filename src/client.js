@@ -707,6 +707,17 @@ $('h1').textContent=site.name
 $('#sites').innerHTML=icon('pin',16)+site.name+icon('down',15)
 $('#meta').innerHTML='<span>'+icon('mountain',20)+site.peak+'</span><span>'+ft(site.feet)+' MSL</span>'
 $('#refresh').innerHTML=icon('refresh')
+const guide=$('#guide')
+$('#about').innerHTML=icon('info',20)
+$('#about').addEventListener('click',()=>guide.showModal())
+$('#guide-windy').href='https://www.windy.com/?'+site.loc.join(',')+',10'
+guide.addEventListener('click',e=>{
+ if(e.target.closest('a[href^="#"]'))guide.close()
+ if(e.target===guide){
+  const box=guide.getBoundingClientRect()
+  if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)guide.close()
+ }
+})
 function menu(open){$('#choices').hidden=!open;$('#sites').setAttribute('aria-expanded',String(open))}
 function refresh(){
  memo.clear()
@@ -761,7 +772,7 @@ document.addEventListener('click',e=>{
   m.openPopup();$('#map').scrollIntoView({block:'center',behavior:'smooth'})
  }
 })
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){menu(false);$('#sites').focus()}})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#choices').hidden){menu(false);$('#sites').focus()}})
 document.addEventListener('change',e=>{
  if(e.target.id==='heatMetric'){heatMetric=e.target.value;paintHeat()}
  if(e.target.id==='heatMonth'){heatMonth=e.target.value;paintHeat()}

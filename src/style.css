@@ -22,6 +22,17 @@ header{border-bottom:1px solid var(--line);background:#0d1622}
 #stamp{font-size:.85rem;color:var(--soft);margin-right:4px}
 #refresh{padding:8px 10px}
 #units{min-width:61px}
+#about{display:grid;place-items:center;padding:6px;width:40px;color:var(--accent)}
+#about:hover,#guide button:hover{background:#20394a;color:white}
+#guide{width:min(34rem,92vw);max-height:88dvh;padding:clamp(18px,4vw,28px);border:1px solid #324259;border-radius:18px;background:var(--panel);color:var(--text);box-shadow:0 20px 60px #0008;overscroll-behavior:contain}
+#guide::backdrop{background:#02070dc9}
+.guide-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#guide h2{margin:0;font-size:1.35rem;letter-spacing:-.03em}
+#guide button{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:#1b2b3e;color:var(--soft);font-size:1.55rem;line-height:1}
+#guide p{margin:1em 0 0;line-height:1.6;color:#d7e1ee}
+#guide a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+#guide a:hover{color:white}
+body:has(#guide[open]){overflow:hidden}
 .busy svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .hero{position:relative;overflow:hidden;border-radius:18px;margin-top:12px;isolation:isolate;min-height:162px;display:flex;align-items:center;background:#142032}
@@ -132,6 +143,7 @@ h1{font-size:1.95rem}
 #choices{left:-70px}
 .right{gap:6px}
 .right button,#refresh{padding:6px;min-height:34px}
+#about{width:34px}
 #units{min-width:47px}
 .hero{min-height:0;margin-top:12px;border-radius:12px}
 .title{padding-block:18px}
@@ -168,7 +180,8 @@ h2{font-size:1.03rem;gap:6px}
 @media(max-width:400px){nav a svg{display:none}.brand{font-size:1.05rem}.picker button{padding:5px 6px}#units{min-width:42px}.right button{font-size:.8rem}}
 #stationList{max-height:325px}
 .station:hover{background:#18293a}
-@media(max-width:355px){.brand{font-size:0}.brand svg{width:32px}.picker button{font-size:.82rem}}
+@media(min-width:371px) and (max-width:420px){.brand svg{display:none}}
+@media(max-width:370px){.brand{font-size:0}.brand svg{width:32px}.picker button{font-size:.82rem}#choices{left:-36px}}
 #video .poster{background-size:cover}
 #video .caption{font-size:1.05rem}
 .method{margin:10px 0}
