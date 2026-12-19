@@ -1,3 +1,4 @@
+import {fillVideoDates} from './videos.mjs'
 import {history} from './history.mjs'
 import {launchCodes} from '../src/weather.js'
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
@@ -87,6 +88,8 @@ async function update(){
  }
  if(out.retryAfter>Date.now())out.status='unavailable'
  await history(out,previous,readDay,readMonth,normalizeFlight,archiveOnly)
+ if(archiveOnly)out.archive.videoQueue=previous.archive?.videoQueue
+ else await fillVideoDates(out.archive,previous.archive?.videoQueue)
  writeFileSync(cache,JSON.stringify(out))
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await update()

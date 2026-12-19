@@ -57,3 +57,13 @@ test('concurrent updates keep the earlier video regardless of which job publishe
   assert.deepEqual(combined.archive.videos['2026-11-14'],nov14)
  }
 })
+
+test('video imports require the requested video and channel, and handle date-only pages',async()=>{
+ const {publication}=await import('../scripts/videos.mjs')
+ const owner='"videoOwnerRenderer":{"browseId":"UCxP03_yX4c3bls54jfCz-_w"}'
+ const html='"videoId":"'+nov14.id+'","dateText":{"simpleText":"Nov 14, 2026"},'+owner
+ assert.deepEqual(publication(html,nov14.id),{id:nov14.id,date:'2026-11-14'})
+ assert.deepEqual(publication(html+',"publishDate":"'+nov14.posted+'"',nov14.id),nov14)
+ assert.equal(publication(html,late.id),undefined)
+ assert.equal(publication(html.replace(owner,''),nov14.id),undefined)
+})

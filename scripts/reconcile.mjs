@@ -9,6 +9,7 @@ import {firstWeatherVideos} from '../src/weather.js'
 export function combine(live,archive,readLive,readArchive,write){
  const videos=firstWeatherVideos({...archive.archive.videos,...live.archive.videos},Object.values(archive.archive.videos||{}))
  const meta={...archive.archive,videos,versions:{}}
+ meta.videoQueue=live.archive.videoQueue
  meta.years=[...new Set([...live.archive.years,...archive.archive.years])].sort()
  const dates=[]
  for(const year of meta.years){
