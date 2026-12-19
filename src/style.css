@@ -267,6 +267,10 @@ time [data-age]{white-space:nowrap}
 #matrix th[scope=colgroup],#matrix tr:not(.date-strip)>:nth-child(3n+2){border-left:1px solid #435669}
 #matrix tbody+tbody .date-strip th{border-top:5px solid var(--bg)}
 #matrix td{font-weight:600;border-top-color:#ffffff0a}
+#matrix .forecast-pending{padding:0}
+.forecast-pending [role=status]{position:sticky;left:var(--label);width:calc(100cqw - var(--label));display:grid;justify-items:center;gap:10px;color:var(--soft);font-weight:500}
+.forecast-pending [role=status]::before{content:"";width:26px;height:26px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:spin .85s linear infinite}
+@media(prefers-reduced-motion:reduce){.forecast-pending [role=status]::before{animation:none}}
 #matrix .center{gap:4px;font-size:.8rem}
 #matrix .center svg{width:15px}
 .light{background:#1b354e}.breeze{background:#14515e}.brisk{background:#655126}.fast{background:#713d3b}
@@ -427,4 +431,3 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
  .heat-detail{width:100%}
  .heat-best button,.heat-best small{font-size:.81rem}
 }
-

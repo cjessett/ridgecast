@@ -239,7 +239,7 @@ function compareRows(){
  $('#matrix').innerHTML=groups.map(n=>{
   const isMedian=n==='Median'
   const pending=isMedian?!ready:!(n in forecasts)
-  const points=forecastDates.flatMap(d=>periods.map(h=>{
+  const points=pending?[]:forecastDates.flatMap(d=>periods.map(h=>{
    const rows=(isMedian?modelNames:[n]).map(name=>atTime(forecasts[name],d,h))
    return forecastMetrics(rows,altitude,site.feet)
   }))
@@ -249,11 +249,12 @@ function compareRows(){
    return `<th colspan="3" scope="colgroup">${title}${i===0?'<i aria-label="Today" title="Today"></i>':''}</th>`
   }).join('')
   const hours=forecastDates.map(()=>periods.map(h=>'<th scope="col">'+clock(h)+'</th>').join('')).join('')
-  const info=metrics.map(([k,name,detail])=>`<tr><th scope="row">${name} <small>${detail}</small></th>`+points.map(m=>{
+  const loader=pending?`<td class="forecast-pending" rowspan="${metrics.length}" colspan="${forecastDates.length*periods.length}"><div role="status">Loading ${isMedian?'forecast':n}…</div></td>`:''
+  const info=metrics.map(([k,name,detail],index)=>`<tr><th scope="row">${name} <small>${detail}</small></th>`+(index===0?loader:'')+points.map(m=>{
     const count=m.counts[k]
     const tip=isMedian&&count?' · '+count+' model'+(count===1?'':'s'):''
     const degrees=k==='direction'&&valid(m.direction)?' · from '+num(m.direction,'°'):''
-    return pending?'<td class="muted">…</td>':`<td class="${tint(k,m)}" title="${n}${tip}${degrees}">${metricValue(k,m)}</td>`
+    return `<td class="${tint(k,m)}" title="${n}${tip}${degrees}">${metricValue(k,m)}</td>`
   }).join('')+'</tr>').join('')
   return `<tbody><tr class="date-strip"><th scope="rowgroup">${n}</th>${days}</tr><tr class="times"><th>Time · PT</th>${hours}</tr>${info}</tbody>`
  }).join('')
