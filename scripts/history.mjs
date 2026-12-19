@@ -1,6 +1,6 @@
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {launchCodes} from '../src/weather.js'
+import {launchCodes,firstWeatherVideos} from '../src/weather.js'
 
 const pacific=d=>d.toLocaleDateString('sv-SE',{timeZone:'America/Los_Angeles'})
 const shift=(date,n)=>new Date(Date.parse(date+'T12:00Z')+n*86400000).toISOString().slice(0,10)
@@ -58,9 +58,7 @@ export async function history(week,previous,readDay,readMonth,normalize,archiveO
  }
  if(existsSync('public/data/video.json')){
   const feed=JSON.parse(readFileSync('public/data/video.json','utf8'))
-  for(const v of [...(feed.uploads||[feed])].reverse()){
-   if(Number.isFinite(Date.parse(v.posted))&&/^[\w-]{11}$/.test(v.id))db.videos[pacific(new Date(v.posted))]=v.id
-  }
+  db.videos=firstWeatherVideos(db.videos,feed.uploads||[feed])
  }
  let cursor=end
  const seek=()=>{while(cursor>=earliest&&db.days[cursor])cursor=shift(cursor,-1)}

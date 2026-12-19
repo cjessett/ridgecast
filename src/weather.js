@@ -9,6 +9,35 @@ export const MODELS={blend:'best_match',RRFS:'ncep_rrfs_conus',HRRR:'ncep_hrrr_c
 const zone='America/Los_Angeles'
 export const dateKey=(d=new Date())=>d.toLocaleDateString('sv-SE',{timeZone:zone})
 
+// YouTube feeds are newest first and older entries eventually drop off the feed.
+// Keep the first publication time so later snapshots cannot replace it.
+export function firstWeatherVideos(archive={},uploads=[],now=Date.now()){
+ const days={...archive}
+ for(const video of uploads){
+  const at=Date.parse(video?.posted)
+  if(!Number.isFinite(at)||at>now||typeof video.id!=='string'||!/^[\w-]{11}$/.test(video.id))continue
+  const day=dateKey(new Date(at))
+  if(Date.parse(days[day]?.posted)<=at)continue
+  days[day]={id:video.id,posted:video.posted}
+ }
+ return days
+}
+
+export const shiftFlightDate=(date,n)=>new Date(Date.parse(date+'T12:00Z')+n*86400000).toISOString().slice(0,10)
+export function weatherWatchSource(watchDays,date,archive){
+ const videoId=day=>{
+  const video=watchDays[day]
+  const id=video?.id??video // Older snapshots stored just the ID.
+  return typeof id==='string'&&/^[\w-]{11}$/.test(id)?id:null
+ }
+ const today=videoId(date)
+ const id=today||(!archive&&videoId(shiftFlightDate(date,-1)))
+ if(id)return {url:'https://www.youtube.com/watch?v='+id,label:'California Weather Watch'+(today?'':' (previous day)')}
+ if(!archive)return null
+ const range='after:'+shiftFlightDate(date,-1)+' before:'+shiftFlightDate(date,1)
+ return {url:'https://www.youtube.com/@CaliforniaWeatherWatch/search?query='+encodeURIComponent(range),label:'Search California Weather Watch'}
+}
+
 // Compare publication dates in Pacific time, never the snapshot generation time.
 export async function dailyVideo(candidates,readFeed,now=Date.now()){
  const usable=v=>typeof v?.id==='string'&&/^[\w-]{11}$/.test(v.id)&&typeof v.title==='string'&&Date.parse(v.posted)<=now

@@ -4,9 +4,11 @@ import {execFileSync} from 'node:child_process'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {pathToFileURL} from 'node:url'
+import {firstWeatherVideos} from '../src/weather.js'
 
 export function combine(live,archive,readLive,readArchive,write){
- const meta={...archive.archive,videos:{...archive.archive.videos,...live.archive.videos},versions:{}}
+ const videos=firstWeatherVideos({...archive.archive.videos,...live.archive.videos},Object.values(archive.archive.videos||{}))
+ const meta={...archive.archive,videos,versions:{}}
  meta.years=[...new Set([...live.archive.years,...archive.archive.years])].sort()
  const dates=[]
  for(const year of meta.years){

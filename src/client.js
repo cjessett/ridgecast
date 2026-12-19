@@ -181,7 +181,10 @@ function hourly(data){
  const current=r=>dates[day]===dateKey()&&hourOf(r)===now?'current':''
  const row=(name,fn)=>`<tr><td>${name}</td>${rows.map(r=>`<td class="${current(r)}">${fn(r)}</td>`).join('')}</tr>`
  const d=data.days[day]
- return titlebar('hourly','Hourly forecast',`<div><small>${displayDate(d.date,true)} · Launch ${num(d.hi,'°')} / ${num(d.lo,'°')} · ${unit}</small>${range}</div>`)+dayButtons(dates)+`<div class="scroll" id="hours"><table class="hourly"><tr><th>Time · PT</th>${rows.map(r=>`<th class="${current(r)}">${clock(+hourOf(r))}${wx(r.code,r.day,32)[0]}</th>`).join('')}</tr>${row(site.town.name+' · °F',r=>num(r.townTemp,'°'))}${row('Launch · °F',r=>'<b>'+num(r.temp,'°')+'</b>')}${row('Rain',r=>'<span class="rain">'+num(r.rain,'%')+'</span>')}${row('Cloud cover',r=>num(r.cloud,'%'))}${row('Gusts',r=>valid(r.gust)?speed(r.gust):'—')}${labels.map((l,i)=>row(l,r=>wind(r.winds[i]))).reverse().join('')}</table></div>`+legend()
+ return titlebar('hourly','Hourly forecast',`<div><small>${displayDate(d.date,true)} · Launch ${num(d.hi,'°')} / ${num(d.lo,'°')} · ${unit}</small>${range}</div>`)+dayButtons(dates)+`<div class="scroll" id="hours"><table class="hourly"><tr><th>Time · PT</th>${rows.map(r=>`<th class="${current(r)}">${clock(+hourOf(r))}${wx(r.code,r.day,32)[0]}</th>`).join('')}</tr>${row(site.town.name+' · °F',r=>num(r.townTemp,'°'))}${row('Launch · °F',r=>'<b>'+num(r.temp,'°')+'</b>')}${row('Rain',r=>'<span class="rain">'+num(r.rain,'%')+'</span>')}${row('Cloud cover',r=>num(r.cloud,'%'))}${row('Gusts',r=>valid(r.gust)?speed(r.gust):'—')}${labels.map((l,i)=>row(l,r=>wind(r.winds[i]))).reverse().join('')}</table></div>`+legend()+`
+ <div class="hint"><details class="method"><summary>About this forecast · Open-Meteo Best Match</summary>
+ <p>${external('https://open-meteo.com/en/docs','Open-Meteo')} selects the forecast models for this location and forecast period. Hourly and Overview use the same Best Match forecast. The Forecast tab lets you compare individual models and their median.</p>
+ <p>Surface wind and gusts are forecast at 10 m above ground and temperatures at 2 m. Ridgecast estimates winds aloft by interpolating wind vectors between forecast levels.</p></details></div>`
 }
 function showReport(r){
  const list=r.items.length?r.items.flatMap(s=>r.label==='Synopsis'?s.split(/(?<=[.!?]) +(?=[A-Z])/):[s]):[r.body.split(/\n\s*\n/).find(s=>s.length>125)||'See the full discussion below.']
@@ -462,17 +465,10 @@ function flightResults(records){
   <span aria-label="Average speed ${metric(f.avgSpeedKph,' km/h')}">${metric(f.avgSpeedKph,' km/h')}</span>
  </a>`).join('')
 }
-let watchDays=new Map()
-function weatherWatchLink(date){
- const previous=dateKey(new Date(Date.parse(date+'T12:00Z')-86400000))
- const id=watchDays.get(date)||watchDays.get(previous)
- if(!id)return ''
- return external('https://www.youtube.com/watch?v='+id,'California Weather Watch'+(watchDays.has(date)?'':' (previous day)')+' ↗','flight-link')
-}
-const shiftFlightDate=(date,n)=>new Date(Date.parse(date+'T12:00Z')+n*86400000).toISOString().slice(0,10)
-function videoSearch(date){
- const range='after:'+shiftFlightDate(date,-2)+' before:'+shiftFlightDate(date,1)
- return external('https://www.youtube.com/@CaliforniaWeatherWatch/search?query='+encodeURIComponent(range),'Search California Weather Watch ↗','flight-link')
+let watchDays={}
+function weatherWatchLink(date,archive){
+ const video=weatherWatchSource(watchDays,date,archive)
+ return video?external(video.url,video.label+' ↗','flight-link'):''
 }
 function sharedFlightDate(date){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<'2006-10-01'||date>dateKey())return ''
@@ -526,7 +522,7 @@ function flightDay(date,dayData,dates,archive=false,status='Not synced'){
   const dayLabel=(date===dates[0]?'Today · ':date===dates[1]?'Yesterday · ':'')+displayDate(date,true)+(archive?', '+date.slice(0,4):'')
   const heading='<strong>'+dayLabel+'</strong><span class="flight-count">'+count+'</span>'
   const checked=dayData?'<small>Checked '+dated(dayData.checked,true)+'</small>':''
-  const detail='<div class="flight-sources">'+checked+'<div class="group"><button type="button" class="flight-link" data-share-day="'+date+'" aria-live="polite" title="Copy link to '+date+'">Share</button>'+historicWeather+forecast+external(slofd+'#/'+date,'slofd flights ↗','flight-link')+(weatherWatchLink(date)||(archive?videoSearch(date):''))+'</div></div>'+flightResults(records)
+  const detail='<div class="flight-sources">'+checked+'<div class="group"><button type="button" class="flight-link" data-share-day="'+date+'" aria-live="polite" title="Copy link to '+date+'">Share</button>'+historicWeather+forecast+external(slofd+'#/'+date,'slofd flights ↗','flight-link')+weatherWatchLink(date,archive)+'</div></div>'+flightResults(records)
   return {heading,detail}
 }
 let archiveDate='',archiveRequest=0
@@ -676,19 +672,11 @@ async function flights(rev,background=false){
   load('video').catch(()=>null)
  ])
  if(rev!==revision)return
- if(videoFeed){
-  watchDays=new Map()
-  for(const v of videoFeed.uploads||[videoFeed]){
-   if(!/^[\w-]{11}$/.test(v.id)||!Number.isFinite(Date.parse(v.posted)))continue
-   const day=dateKey(new Date(v.posted))
-   if(!watchDays.has(day))watchDays.set(day,v.id)
-  }
- }
  const expanded=background?new Set([...document.querySelectorAll('.flight-group[open]')].map(d=>d.dataset.date)):null
  const oldDay=flightData?.days[dateKey()]
  flightData=data||(flightData?{...flightData,status:'unavailable'}:{days:{},status:'links'})
  archiveYears.clear()
- for(const [day,id] of Object.entries(flightData.archive?.videos||{}))if(!watchDays.has(day)&&/^[\w-]{11}$/.test(id))watchDays.set(day,id)
+ watchDays=firstWeatherVideos(flightData.archive?.videos,videoFeed?.uploads||[videoFeed])
  const matches=d=>d?.flights.some(f=>launchFilter==='All'||launchFilter===f.launch)
  const newFlightDay=!matches(oldDay)&&matches(flightData.days[dateKey()])
  if(sharedDay){
