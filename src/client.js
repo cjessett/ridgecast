@@ -574,7 +574,7 @@ function heatPanel(){
  }
  const choices=Object.entries(heatMetrics).map(([id,label])=>'<option value="'+id+'" '+(id===heatMetric?'selected':'')+'>'+label+'</option>').join('')
  const filters='<div><small>'+esc(launchFilter==='All'?'All launches':launchFilter)+'</small><select class="pill" id="heatMetric" aria-label="Heatmap metric">'+choices+'</select></div>'
- return '<section class="panel heat">'+titlebar('calendar','Flight heatmap',filters)+
+ return '<section class="panel heat" id="heatmap" tabindex="-1" aria-label="Flight heatmap">'+titlebar('calendar','Flight heatmap',filters)+
   '<div class="heat-body"><div class="heat-month"><div class="heat-nav"><button aria-label="Previous month" data-month-step="-1">‹</button><select id="heatMonth" aria-label="Flight month">'+options.join('')+'</select><button aria-label="Next month" data-month-step="1">›</button></div>'+
   '<div class="heat-grid" id="heatGrid"></div></div><div class="heat-detail" id="heatDetail"></div></div></section>'
 }
@@ -668,7 +668,13 @@ async function flights(rev,background=false){
  watchDays=firstWeatherVideos(flightData.archive?.videos,videoFeed?.uploads||[videoFeed])
  const matches=d=>d?.flights.some(f=>launchFilter==='All'||launchFilter===f.launch)
  const newFlightDay=!matches(oldDay)&&matches(flightData.days[dateKey()])
- if(sharedDay){
+ if(!background&&location.hash==='#heatmap'){
+  sharedDay=''
+  showFlights()
+  const heatmap=$('#heatmap')
+  heatmap.focus({preventScroll:true})
+  heatmap.scrollIntoView({block:'start'})
+ }else if(sharedDay){
   const date=sharedDay
   sharedDay=''
   const launch=query.get('launch')
@@ -691,6 +697,7 @@ function render(){
  if(map){map.remove();map=null;markers=[]}
  camMarkers=[];camData=[];windData=[]
  tab=location.hash.slice(1).toLowerCase()
+ if(tab==='heatmap')tab='flights'
  if(!['hourly','live','forecast','flights'].includes(tab))tab=tab==='models'?'forecast':'overview'
  $('nav').innerHTML=tabs.map(n=>`<a href="#${n.toLowerCase()}" ${tab===n.toLowerCase()?'class="active" aria-current="page"':''}>${icon(n.toLowerCase())}${n}</a>`).join('')
  $('#choices').innerHTML=Object.entries(SITES).map(([id,s])=>`<a href="?site=${id}${previewHeight>=220&&previewHeight<=900?'&amp;header='+previewHeight:''}#${tab}" class="${key===id?'active':''}">${s.name}<small>${s.peak} · ${ft(s.feet)}</small></a>`).join('')
