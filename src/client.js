@@ -498,12 +498,13 @@ function flightDay(date,dayData,dates,archive=false,status='Not synced'){
   const sites=launchFilter==='All'?Object.keys(launchCodes):[launchFilter]
   const records=dayData?.flights.filter(f=>sites.includes(f.launch))
     .sort((a,b)=>(b.points??-Infinity)-(a.points??-Infinity)||b.km-a.km)
+  const historicWeather=external('https://cjessett.github.io/historic-weather/?t='+date+'T00%3A00Z&layer=height&x=-119.383&y=37.116&z=1.77&units=us','Historic weather ↗','flight-link')
   const forecast=external('https://getupdraft.app/overview?valid_date='+date+'&view=map','Updraft forecast ↗','flight-link')
   const count=records?records.length+' flight'+(records.length===1?'':'s'):status
   const dayLabel=(date===dates[0]?'Today · ':date===dates[1]?'Yesterday · ':'')+displayDate(date,true)+(archive?', '+date.slice(0,4):'')
   const heading='<strong>'+dayLabel+'</strong><span class="flight-count">'+count+'</span>'
   const checked=dayData?'<small>Checked '+dated(dayData.checked,true)+'</small>':''
-  const detail='<div class="flight-sources">'+checked+'<div class="group"><button type="button" class="flight-link" data-share-day="'+date+'" aria-live="polite" title="Copy link to '+date+'">Share</button>'+forecast+external(slofd+'#/'+date,'slofd flights ↗','flight-link')+(weatherWatchLink(date)||(archive?videoSearch(date):''))+'</div></div>'+flightResults(records)
+  const detail='<div class="flight-sources">'+checked+'<div class="group"><button type="button" class="flight-link" data-share-day="'+date+'" aria-live="polite" title="Copy link to '+date+'">Share</button>'+historicWeather+forecast+external(slofd+'#/'+date,'slofd flights ↗','flight-link')+(weatherWatchLink(date)||(archive?videoSearch(date):''))+'</div></div>'+flightResults(records)
   return {heading,detail}
 }
 let archiveDate='',archiveRequest=0
