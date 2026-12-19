@@ -339,17 +339,6 @@ function stations(data){
   const icon=L.divIcon({className:'mapicon',html:pin,iconSize:[62,48],iconAnchor:[20,20]})
   return L.marker([s.lat,s.lon],{icon,stationId:s.id,title:s.alias?s.name+' · '+s.alias:s.name,alt:s.name,riseOnHover:true,zIndexOffset:main?2000:s.spot?1400:s.lapse?1000:0}).addTo(map).bindPopup(`<strong>${esc(s.name)}</strong> · ${esc(s.id)}${Object.hasOwn(extraTalkers,s.id)?' · '+ft(extraTalkers[s.id][3])+' MSL':''}<br>${valid(s.speed)?(s.speed<.5?'Calm':bearing(s.deg)+' '+speed(s.speed)+' '+unit):'Wind unavailable'} ${valid(s.gust)?'gusting '+speed(s.gust):''} · ${tempWithTime(s)}<br>${dated(s.at)||'Time unavailable'}<br>${esc(s.source)}${s.spot?'<br>'+external('https://windalert.com/spot/'+s.spot,'WindAlert · '+s.alias):''}`)
  })
- if(!map.fitOnce&&rows.length){
-  if(key==='sb')fitLocal()
-  map.fitOnce=true
- }
-}
-function fitLocal(){
- if(!map)return
- const points=visibleWind(windData,showFoothills).filter(s=>s.lapse||s.spot).map(s=>[s.lat,s.lon])
- if(!points.length)points.push([34.50136,-119.72547],[34.42611,-119.84361],[34.4614,-119.649])
- points.push([34.399,-119.712])
- map.fitBounds(points,{padding:[42,62],maxZoom:13,animate:false})
 }
 function cameraPanel(id,scroll=false){
  const c=camData.find(c=>c.id===id)||camData.find(c=>c.name==='TV Hill 1')||camData[0]
@@ -385,7 +374,7 @@ async function live(rev){
  $('#view').innerHTML=`<section class="panel">${titlebar('live','Wind stations',`<div class="links">${external('https://sb-live-lapse.com/','SB Live Lapse')}${external('https://windalert.com/search','WindAlert map')}</div>`)}
  <div id="featured">${loading('La Cumbre')}</div>
  <div id="windStatus" class="muted" role="status" style="padding:0 1rem;line-height:2;font-size:.82rem"></div>
- <div id="map"></div><div class="mapbar"><div class="group"><button class="pill" data-focus="local">SB stations</button><button class="pill" data-focus="launch">${site.peak}</button></div>
+ <div id="map"></div><div class="mapbar">
  <div class="group"><label><input type="checkbox" id="showWind" checked> Wind · ${unit}</label><label><input type="checkbox" id="showFoothills" ${showFoothills?'checked':''}> Extra foothills</label><label><input type="checkbox" id="showCams" checked> Cameras</label></div></div>
  </section>
  <section class="panel" id="camPanel">${titlebar('camera','Mountain cameras',external(cameraConsole,'ALERTCalifornia | UC San Diego'))}<div id="cameras">${loading('cameras')}</div></section>
@@ -393,7 +382,7 @@ async function live(rev){
  <section class="panel">${titlebar('plane','Live pilot tracking',external('https://flyxc.app/','Open flyXC','pill'))}<div class="pad">${frame('https://flyxc.app/','flyXC live tracking')}</div></section>`
  const mapReady=loadLeaflet().then(L=>{
   if(revision!==rev)return
-  map=L.map('map',{scrollWheelZoom:true,touchZoom:true,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:100}).setView(site.loc,key==='sb'?11.5:10.5)
+  map=L.map('map',{scrollWheelZoom:true,touchZoom:true,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:100}).setView(site.loc,12)
   const updateScale=()=>map.getContainer().classList.toggle('wide-area',map.getZoom()<10.75)
   map.on('zoomend',updateScale)
   updateScale()
@@ -761,8 +750,6 @@ document.addEventListener('click',e=>{
  }
  if(b.dataset.video)b.outerHTML=frame('https://www.youtube-nocookie.com/embed/'+b.dataset.video+'?autoplay=1','California Weather Watch')
  if(b.dataset.camera)cameraPanel(b.dataset.camera)
- if(b.dataset.focus==='local')fitLocal()
- if(b.dataset.focus==='launch'&&map)map.setView(site.loc,12)
  if(b.dataset.focus==='783SE'&&map){
   const m=markers.find(m=>m.options.stationId==='783SE')
   if(m){$('#showWind').checked=true;$('#map').classList.remove('hidewind');map.setView(m.getLatLng(),13);m.openPopup()}
