@@ -35,7 +35,6 @@ if(Number.isInteger(previewHeight)&&previewHeight>=220&&previewHeight<=900){
 }
 const tabs=['Overview','Hourly','Live','Forecast','Flights']
 let tab,day=0,hour=12,unit=localStorage.getItem('windUnit')==='kt'?'kt':'mph',revision=0,map,markers=[],timer
-const dateKey=(d=new Date())=>d.toLocaleDateString('sv-SE',{timeZone:zone})
 const localTime=(d=new Date())=>d.toLocaleTimeString('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit'})
 const displayDate=(s,long=false)=>{const d=new Date(s+'T12:00Z');return long?d.toLocaleDateString('en-US',{timeZone:zone,weekday:'short',month:'short',day:'numeric'}):d.toLocaleDateString('en-US',{timeZone:zone,weekday:'short'})+' '+d.getUTCDate()}
 const displayStamp=iso=>new Date(typeof iso==='string'?iso.replace(/^(\d{4}-\d\d-\d\d) /,'$1T'):iso).toLocaleString('en-US',{timeZone:zone,month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
@@ -68,6 +67,17 @@ async function json(url){
  const r=await fetch(url,{signal:AbortSignal.timeout(20000)})
  if(!r.ok)throw Error('Unavailable')
  return r.json()
+}
+let lastVideo=null
+async function loadVideo(){
+ const saved=await (staticSite?snapshotJSON('video.json?v='+Math.floor(Date.now()/120000)):json('/api/video')).catch(()=>null)
+ const current=await dailyVideo([saved,lastVideo],async()=>{
+  const response=await fetch('https://ridgecast-wind.adorableostrich32.chatgpt.site/video.json',{signal:AbortSignal.timeout(8000)})
+  if(!response.ok)throw Error('Video feed unavailable')
+  return response.json()
+ })
+ if(!lastVideo||Date.parse(current.posted)>=Date.parse(lastVideo.posted))lastVideo=current
+ return lastVideo
 }
 const staticSite=document.documentElement.hasAttribute('data-pages')
 // Data refreshes publish only JSON. The Pages build carries a last-known snapshot.
@@ -102,7 +112,8 @@ async function loadSnapshot(kind,model){
  return data
 }
 function load(kind,model='blend'){
- const route='/api/'+kind+(['report','video'].includes(kind)?'':'/'+key+'/'+model)+(kind==='weather'?'?v=3':'')
+ if(kind==='video')return loadVideo()
+ const route='/api/'+kind+(kind==='report'?'':'/'+key+'/'+model)+(kind==='weather'?'?v=3':'')
  if(!memo.has(route)){
    const req=(staticSite?loadSnapshot(kind,model):json(route)).catch(async err=>{
      if(kind==='weather'&&!staticSite)return getWeather(site,model,json)
@@ -635,7 +646,6 @@ function showFlights(expanded=null){
 }
 async function flights(rev,background=false){
  if(!background)$('#view').innerHTML=waitPanel('flightResults',titlebar('flights',flightsHeading))
- if(background)memo.delete('/api/video')
  const [data,videoFeed]=await Promise.all([
   staticSite?snapshotJSON('flights.json?v='+Math.floor(Date.now()/300000)).catch(()=>null):null,
   load('video').catch(()=>null)
@@ -644,7 +654,7 @@ async function flights(rev,background=false){
  if(videoFeed){
   watchDays=new Map()
   for(const v of videoFeed.uploads||[videoFeed]){
-   if(!Number.isFinite(Date.parse(v.posted)))continue
+   if(!/^[\w-]{11}$/.test(v.id)||!Number.isFinite(Date.parse(v.posted)))continue
    const day=dateKey(new Date(v.posted))
    if(!watchDays.has(day))watchDays.set(day,v.id)
   }

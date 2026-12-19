@@ -7,6 +7,20 @@ export const SITES={
 }
 export const MODELS={blend:'best_match',RRFS:'ncep_rrfs_conus',HRRR:'ncep_hrrr_conus',ECMWF:'ecmwf_ifs025',GFS:'ncep_gfs_global'}
 const zone='America/Los_Angeles'
+export const dateKey=(d=new Date())=>d.toLocaleDateString('sv-SE',{timeZone:zone})
+
+// Compare publication dates in Pacific time, never the snapshot generation time.
+export async function dailyVideo(candidates,readFeed,now=Date.now()){
+ const usable=v=>typeof v?.id==='string'&&/^[\w-]{11}$/.test(v.id)&&typeof v.title==='string'&&Date.parse(v.posted)<=now
+ const best=candidates.filter(usable).sort((a,b)=>Date.parse(b.posted)-Date.parse(a.posted))[0]
+ if(best&&dateKey(new Date(best.posted))===dateKey(new Date(now)))return best
+ try{
+  const fresh=await readFeed()
+  if(usable(fresh)&&(!best||Date.parse(fresh.posted)>Date.parse(best.posted)))return fresh
+ }catch{}
+ if(best)return best
+ throw Error('No dated upload available')
+}
 const valid=Number.isFinite
 const levels=[1000,925,900,850,800,750,700]
 export function weatherURL(site,model,basic=false,thermal=true){
