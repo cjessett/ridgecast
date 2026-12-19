@@ -494,11 +494,33 @@ async function shareFlightDay(button){
   window.prompt('Copy this flight day link',url.href)
  }
 }
+// Match Historic Weather's height map and the ERA5 dates in its About panel.
+let historicWeatherLast=''
+function historicWeatherLink(date){
+ if(date<'2016-01-01'||date>historicWeatherLast)return ''
+ return external('https://cjessett.github.io/historic-weather/?t='+date+'T00%3A00Z&layer=height&x=-119.383&y=37.116&z=1.77&units=us','Historic weather ↗','flight-link historic-weather')
+}
+async function refreshHistoricWeather(rev){
+ const url='https://storage.googleapis.com/storage/v1/b/gcp-public-data-arco-era5/o/ar%2Ffull_37-1h-0p25deg-chunk-1.zarr-v3%2F.zmetadata?alt=media'
+ const attrs=(await json(url).catch(()=>null))?.metadata?.['.zattrs']
+ const last=attrs?.valid_time_stop_era5t||attrs?.valid_time_stop
+ if(rev!==revision||!/^\d{4}-\d\d-\d\d$/.test(last)||last===historicWeatherLast)return
+ const stop=Date.parse(last)
+ if(!Number.isFinite(stop)||stop>Date.now()||new Date(stop).toISOString().slice(0,10)!==last)return
+ historicWeatherLast=last
+ // Flights may have rendered before the metadata arrived.
+ for(const button of document.querySelectorAll('[data-share-day]')){
+  const link=historicWeatherLink(button.dataset.shareDay)
+  const existing=button.parentElement.querySelector('.historic-weather')
+  if(!link)existing?.remove()
+  else if(!existing)button.insertAdjacentHTML('afterend',link)
+ }
+}
 function flightDay(date,dayData,dates,archive=false,status='Not synced'){
   const sites=launchFilter==='All'?Object.keys(launchCodes):[launchFilter]
   const records=dayData?.flights.filter(f=>sites.includes(f.launch))
     .sort((a,b)=>(b.points??-Infinity)-(a.points??-Infinity)||b.km-a.km)
-  const historicWeather=external('https://cjessett.github.io/historic-weather/?t='+date+'T00%3A00Z&layer=height&x=-119.383&y=37.116&z=1.77&units=us','Historic weather ↗','flight-link')
+  const historicWeather=historicWeatherLink(date)
   const forecast=external('https://getupdraft.app/overview?valid_date='+date+'&view=map','Updraft forecast ↗','flight-link')
   const count=records?records.length+' flight'+(records.length===1?'':'s'):status
   const dayLabel=(date===dates[0]?'Today · ':date===dates[1]?'Yesterday · ':'')+displayDate(date,true)+(archive?', '+date.slice(0,4):'')
@@ -647,6 +669,7 @@ function showFlights(expanded=null){
  if(flightRange==='week')return selectHistory(archiveDate||shiftFlightDate(dates[0],-7))
 }
 async function flights(rev,background=false){
+ refreshHistoricWeather(rev)
  if(!background)$('#view').innerHTML=waitPanel('flightResults',titlebar('flights',flightsHeading))
  const [data,videoFeed]=await Promise.all([
   staticSite?snapshotJSON('flights.json?v='+Math.floor(Date.now()/300000)).catch(()=>null):null,
