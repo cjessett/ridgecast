@@ -172,6 +172,23 @@ function week(data){
  }).join('')
  return titlebar('calendar','7-day forecast',controls)+`<div class="scroll day-scroll" id="weekDays" tabindex="0" role="region" aria-label="Daily forecast"><table class="week" aria-label="Seven-day forecast including winds in ${unit}"><tbody><tr><th>Conditions</th>${header}</tr>${row(site.town.name+'<br>High / Low',d=>`<span class="temp">${num(d.townHi,'°')}<span class="lo">${num(d.townLo,'°')}</span></span>`)}${row('Rain chance',d=>`<span class="rain">${icon('rain',15)}${num(d.rain,'%')}</span>`)}${labels.map((name,j)=>row(name,(_,i)=>wind(times[i]?.winds[j]))).join('')}</tbody></table></div>`+legend()
 }
+function loadSkyport(rev,rows){
+ const url=skyportURL()
+ if(!memo.has(url))memo.set(url,json(url).then(d=>skyportClouds(d.hourly)).catch(e=>{memo.delete(url);throw e}))
+ memo.get(url).then(profiles=>{
+  if(revision!==rev)return
+  const bands=['High','Mid','Low'].map((label,i)=>'<tr><td>'+label+'</td>'+rows.map(r=>{
+   const cover=profiles.get(r.time)?.bands[i]
+   if(!valid(cover))return '<td>—</td>'
+   return `<td style="background:rgba(124,188,239,${cover*.005})">${Math.round(cover)}%</td>`
+  }).join('')+'</tr>').join('')
+  const heights=rows.map(r=>{
+   const height=profiles.get(r.time)?.lowest
+   return '<td>'+(valid(height)?'~'+(Math.round(height/100)*100).toLocaleString('en-US'):'—')+'</td>'
+  }).join('')
+  $('#skyport').innerHTML=bands+'<tr><td>Lowest ≥50%</td>'+heights+'</tr>'
+ }).catch(()=>{if(revision===rev)$('#skyport').innerHTML='<tr><td>Skyport</td><td colspan="'+rows.length+'">Cloud profile unavailable</td></tr>'})
+}
 function hourly(data){
  const dates=data.days.map(d=>d.date)
  const rows=hoursForDay(data.rows,dates[day],allHours)
@@ -181,9 +198,11 @@ function hourly(data){
  const current=r=>dates[day]===dateKey()&&hourOf(r)===now?'current':''
  const row=(name,fn)=>`<tr><td>${name}</td>${rows.map(r=>`<td class="${current(r)}">${fn(r)}</td>`).join('')}</tr>`
  const d=data.days[day]
- return titlebar('hourly','Hourly forecast',`<div><small>${displayDate(d.date,true)} · Launch ${num(d.hi,'°')} / ${num(d.lo,'°')} · ${unit}</small>${range}</div>`)+dayButtons(dates)+`<div class="scroll" id="hours"><table class="hourly"><tr><th>Time · PT</th>${rows.map(r=>`<th class="${current(r)}">${clock(+hourOf(r))}${wx(r.code,r.day,32)[0]}</th>`).join('')}</tr>${row(site.town.name+' · °F',r=>num(r.townTemp,'°'))}${row('Launch · °F',r=>'<b>'+num(r.temp,'°')+'</b>')}${row('Rain',r=>'<span class="rain">'+num(r.rain,'%')+'</span>')}${row('Cloud cover',r=>num(r.cloud,'%'))}${row('Gusts',r=>valid(r.gust)?speed(r.gust):'—')}${labels.map((l,i)=>row(l,r=>wind(r.winds[i]))).reverse().join('')}</table></div>`+legend()+`
+ return titlebar('hourly','Hourly forecast',`<div><small>${displayDate(d.date,true)} · Launch ${num(d.hi,'°')} / ${num(d.lo,'°')} · ${unit}</small>${range}</div>`)+dayButtons(dates)+`<div class="scroll" id="hours"><table class="hourly"><tr><th>Time · PT</th>${rows.map(r=>`<th class="${current(r)}">${clock(+hourOf(r))}${wx(r.code,r.day,32)[0]}</th>`).join('')}</tr>${row(site.town.name+' · °F',r=>num(r.townTemp,'°'))}${row('Launch · °F',r=>'<b>'+num(r.temp,'°')+'</b>')}${row('Rain',r=>'<span class="rain">'+num(r.rain,'%')+'</span>')}${row('Cloud cover',r=>num(r.cloud,'%'))}${row('Gusts',r=>valid(r.gust)?speed(r.gust):'—')}${labels.map((l,i)=>row(l,r=>wind(r.winds[i]))).reverse().join('')}${key==='sb'?`<tbody class="sky-cloud"><tr><td>Skyport</td>${rows.map(r=>`<th class="${current(r)}">${clock(+hourOf(r))}</th>`).join('')}</tr></tbody><tbody id="skyport"><tr><td>Cloud layers</td><td colspan="${rows.length}">Loading…</td></tr></tbody>`:''}</table></div>`+legend()+`
+ ${key==='sb'?'<div class="hint">Skyport clouds · High ≥20,000 ft · Mid 6,500–20,000 ft · Low 2,900–6,500 ft MSL. Darker cells mean less cloud cover. Lowest ≥50% shows the lowest sampled height with at least half coverage, in ft MSL.</div>':''}
  <div class="hint"><details class="method"><summary>About this forecast · Open-Meteo Best Match</summary>
  <p>${external('https://open-meteo.com/en/docs','Open-Meteo')} selects the forecast models for this location and forecast period. Hourly and Overview use the same Best Match forecast. The Forecast tab lets you compare individual models and their median.</p>
+ ${key==='sb'?'<p>Skyport shows the maximum cloud cover sampled in each altitude band. Open-Meteo estimates cloud cover from humidity at pressure levels. The lowest qualifying sample is not a measured ceiling. Gaps between levels can hide thin clouds. A dash means no qualifying sample or missing data. The total cloud cover row above is for La Cumbre Peak.</p>':''}
  <p>Surface wind and gusts are forecast at 10 m above ground and temperatures at 2 m. Ridgecast estimates winds aloft by interpolating wind vectors between forecast levels.</p></details></div>`
 }
 function showReport(r){
@@ -207,6 +226,7 @@ function overview(rev){
   if(revision!==rev)return
   $('#main').innerHTML=isWeek?week(d):hourly(d)
   stamp(d.at)
+  if(!isWeek&&key==='sb')loadSkyport(rev,hoursForDay(d.rows,d.days[day].date,allHours))
   if(isWeek)bindSlider("weekDays")
   if(!isWeek&&allHours){
     const active=$('#hours th.current')||$('#hours th:nth-child(10)')

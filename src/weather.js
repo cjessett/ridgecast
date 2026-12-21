@@ -355,3 +355,31 @@ export function aggregateLift(samples,acrossModels=false){
  return {feet,tol:tol!==null&&tol<=feet?0:tol,strength:reduce(speeds),
   counts:{tol:tops.length,strength:speeds.length}}
 }
+
+const skyportLevels=[925,900,875,850,825,800,775,750,725,700,675,650,625,600,550,500,450,400,350,300,250,200,150,100]
+export function skyportURL(){
+ const {latitude,longitude}=terrain('sb')
+ return 'https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({
+  latitude,longitude,elevation:Math.round(SITES.sb.lift.feet*.3048),timezone:zone,forecast_days:7,
+  hourly:skyportLevels.flatMap(p=>['cloud_cover','geopotential_height'].map(k=>k+'_'+p+'hPa')).join(',')
+ })
+}
+
+export function skyportClouds(hourly){
+ if(!Array.isArray(hourly?.time))throw Error('No Skyport forecast')
+ return new Map(hourly.time.map((time,i)=>{
+  const bands=[null,null,null]
+  let lowest=null
+  for(const p of skyportLevels){
+   const z=hourly['geopotential_height_'+p+'hPa']?.[i]
+   const cover=hourly['cloud_cover_'+p+'hPa']?.[i]
+   if(!valid(z)||!valid(cover)||cover<0||cover>100)continue
+   const feet=z/.3048
+   if(feet<SITES.sb.lift.feet)continue
+   const band=feet>=20000?0:feet>=6500?1:2
+   bands[band]=Math.max(bands[band]??0,cover)
+   if(cover>=50&&(lowest===null||feet<lowest))lowest=feet
+  }
+  return [time,{bands,lowest}]
+ }))
+}

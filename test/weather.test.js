@@ -125,3 +125,18 @@ test('global comparison models request 15 days including fallback requests',()=>
   }
  }
 })
+
+import {skyportClouds,skyportURL} from '../src/weather.js'
+test('Skyport bands ignore terrain, separate high clouds and preserve missing levels',()=>{
+ const q=new URL(skyportURL()).searchParams
+ assert.equal(q.get('latitude'),'34.4809')
+ const h={time:['a','b','c']}
+ for(const [p,z,v] of [[925,800,[100,100,100]],[900,990,[10,null,0]],[850,1450,[50,0,20]],[700,3000,[70,null,0]],[300,9000,[100,85,30]]]){
+  h['geopotential_height_'+p+'hPa']=[z,z,z]
+  h['cloud_cover_'+p+'hPa']=v
+ }
+ const data=skyportClouds(h)
+ assert.deepEqual(data.get('a'),{bands:[100,70,50],lowest:1450/.3048})
+ assert.deepEqual(data.get('b'),{bands:[85,null,0],lowest:9000/.3048})
+ assert.equal(data.get('c').lowest,null)
+})

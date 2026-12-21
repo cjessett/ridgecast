@@ -465,3 +465,5 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
 #matrix :is(.wn-top,.wn-strength) .lift-split{background:#392e21;color:#ffdc9d}
 #matrix :is(.wn-top,.wn-strength) .lift-split small{color:#ffdc9d}
 #matrix :is(.wn-top,.wn-strength) .lift-split small:first-child{margin-top:0;font-weight:700}
+.hourly .sky-cloud tr>*{border-top:2px solid var(--line);color:var(--accent)}
+.hourly #skyport td{padding-block:8px;font-variant-numeric:tabular-nums}
