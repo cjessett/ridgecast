@@ -1,18 +1,26 @@
-import {SITES,weatherNext,usableLift} from '../../src/weather.js'
+import {parcelLift,parcelLevels,slopeSun} from '../../src/parcel.js'
+import {terrain,SITES,weatherNext,usableLift} from '../../src/weather.js'
 import {isIP} from 'node:net'
 
 export {usableLift}
 
 // Only two rounded, launch-specific estimates may leave the service.
 // Never return the original file, model input fields or validation errors.
-export function estimates(data,now=Date.now()){
+export function estimates(data,now=Date.now(),parcel=false){
  if(data?.mode!=='profiles')throw Error('Pressure profiles missing')
  const sites={}
  for(const id of Object.keys(SITES)){
   const feet=SITES[id].lift?.feet??SITES[id].feet
   const {rows}=weatherNext(data,id,now,feet)
   sites[id]=rows.map(({time,top},i)=>{
-   const {temp,solar}=data.sites[id][i]
+   const item=data.sites[id][i]
+   const {temp,solar}=item
+   if(parcel){
+    const {latitude,longitude,tilt,azimuth}=terrain(id)
+    const adjusted=slopeSun(solar,item.direct,item.time,latitude,longitude,tilt,azimuth)
+    const {tol,strength}=parcelLift({feet,temp,dew:item.dew,solar:adjusted??solar,levels:parcelLevels(item.profile,item.humidity)})
+    return {time,tol,strength}
+   }
    return {time,...usableLift(feet,top,temp,solar)}
   })
  }
@@ -40,15 +48,20 @@ export function handler(read,country,now=Date.now){
   res.setHeader('Content-Type','application/json')
   res.setHeader('X-Content-Type-Options','nosniff')
   const fail=code=>{res.statusCode=code;res.end('{}')}
-  if(req.method!=='GET'||req.url!=='/forecast.json')return fail(404)
+  if(req.method!=='GET'||!['/forecast.json','/parcel.json'].includes(req.url))return fail(404)
   try{
    if(!permitted(req.headers['x-forwarded-for'],country))return fail(403)
    const t=now()
    if(!pending||t>=until){
     until=t+300000
-    pending=read().then(data=>estimates(data,now())).catch(()=>{until=now()+30000;return null})
+    pending=read().then(data=>{
+     const standard=estimates(data,now())
+     let parcel=null
+     try{parcel=estimates(data,now(),true)}catch{}
+     return {standard,parcel}
+    }).catch(()=>{until=now()+30000;return null})
    }
-   const value=await pending
+   const value=(await pending)?.[req.url==='/parcel.json'?'parcel':'standard']
    if(!value||now()-value.init>=86400000)return fail(503)
    res.end(JSON.stringify(value))
   }catch{fail(503)}

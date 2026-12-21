@@ -19,6 +19,7 @@ SITES = {
 }
 SURFACE = ["wind_speed_10m_mean", "wind_direction_10m_mean", "temperature_2m_mean"]
 SOLAR = "surface_solar_radiation_downwards_1hr_mean"
+DIRECT = "total_sky_direct_solar_radiation_at_surface_1hr_mean"
 AIR = ["geopotential", "u_component_of_wind", "v_component_of_wind", "temperature"]
 
 
@@ -72,11 +73,19 @@ def num(value):
 def profile(box, point, lead):
     y, x = grid_index(box, point)
     col = box.isel(lat=y, lon=x)
+    return interpolate_column(col, lead)
+
+
+def interpolate_column(col, lead):
     lo, rem = divmod(lead, 6)
     a = col.sel(lead_time=np.timedelta64(lo*6, "h"))
     if rem:
         b = col.sel(lead_time=np.timedelta64((lo+1)*6, "h"))
         a = a + (b-a)*(rem/6)
+    return a
+
+
+def wind_column(a):
     return [[num(z/9.80665), num(u), num(v), num(t)]
             for z, u, v, t in zip(*(a[name].values for name in AIR))]
 
@@ -98,11 +107,11 @@ def extract(surface, air=None, now=None):
             lead = int((time-start).total_seconds() // 3600)
             if lead > 0:
                 hours[lead] = time.isoformat().replace("+00:00", "Z")
-    variables = SURFACE + (["dewpoint_temperature_2m_mean", SOLAR] if air is not None else [])
+    variables = SURFACE + (["dewpoint_temperature_2m_mean", SOLAR] + ([DIRECT] if DIRECT in surface else []) if air is not None else [])
     surf = crop(surface, init, variables, hours)
     if air is not None:
         steps = {n for h in hours for n in (h//6*6, (h+5)//6*6) if n >= 6}
-        upper = crop(air, init, AIR, steps, upper=True)
+        upper = crop(air, init, AIR + (["specific_humidity"] if "specific_humidity" in air else []), steps, upper=True)
     sites = {}
     for site, (launch, town, low) in SITES.items():
         rows = []
@@ -116,9 +125,14 @@ def extract(surface, air=None, now=None):
             if air is not None and h >= 6:
                 row["solar"] = num(here[SOLAR].item() / 3600)  # 1-hour J/m² to W/m²
                 row["dew"] = num(here.dewpoint_temperature_2m_mean.item())
-                row["profile"] = profile(upper, launch, h)
+                column = profile(upper, launch, h)
+                row["profile"] = wind_column(column)
+                if DIRECT in here:
+                    row["direct"] = num(here[DIRECT].item()/3600)
+                if "specific_humidity" in column:
+                    row["humidity"] = [[int(p),num(q)] for p,q in zip(column.level.values,column.specific_humidity.values)]
                 if low:
-                    row["low"] = profile(upper, low, h)
+                    row["low"] = wind_column(profile(upper, low, h))
             rows.append(row)
         if not any(r["speed"] is not None and r["temp"] is not None for r in rows):
             raise ValueError(f"No usable surface forecast for {site}")

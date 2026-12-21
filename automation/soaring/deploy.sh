@@ -13,7 +13,7 @@ reader="$name@$project.iam.gserviceaccount.com"
 gcloud storage cat "gs://$bucket/ridgecast-wn3.json" --project="$project" | python3 check_snapshot.py
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-cp Dockerfile package.json package-lock.json derived.js server.js ../../src/weather.js "$dir/"
+cp Dockerfile package.json package-lock.json derived.js server.js ../../src/weather.js ../../src/parcel.js "$dir/"
 tag=$(cat "$dir"/* | python3 -c 'import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:16])')
 image="$region-docker.pkg.dev/$project/ridgecast-wn3/soaring:$tag"
 if ! gcloud artifacts docker images describe "$image" --project="$project" >/dev/null 2>&1; then

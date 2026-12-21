@@ -62,16 +62,19 @@ def archive_row(surface, air, date, depths):
     def cell(ds):
         y,x = wn.grid_index(ds,point)
         return ds.isel(lat=[y],lon=[x])
-    sf = wn.crop(cell(surface),init,["temperature_2m_mean","dewpoint_temperature_2m_mean",wn.SOLAR],[hour])
-    upper = wn.crop(cell(air),init,["geopotential","temperature"],[6,12],upper=True)
+    sf = wn.crop(cell(surface),init,["temperature_2m_mean","dewpoint_temperature_2m_mean",wn.SOLAR,wn.DIRECT],[hour])
+    upper = wn.crop(cell(air),init,["geopotential","temperature","specific_humidity"],[6,12],upper=True)
     def value(name):
         return wn.num(sf[name].item())
     a,b = upper.isel(lead_time=0),upper.isel(lead_time=1)
     levels = a+(b-a)*((hour-6)/6)
     profile = [[wn.num(z/9.80665),wn.num(t)] for z,t in zip(levels.geopotential.values.flat,levels.temperature.values.flat)]
+    humidity = [[int(p),wn.num(q)] for p,q in zip(levels.level.values, levels.specific_humidity.values.flat)]
     solar = value(wn.SOLAR)
+    direct = value(wn.DIRECT)
     return dict(temp=value("temperature_2m_mean"),dew=value("dewpoint_temperature_2m_mean"),
-                solar=None if solar is None else solar/3600,profile=profile,depth=depths[1])
+                solar=None if solar is None else solar/3600,profile=profile,depth=depths[1],
+                humidity=humidity,time=str(date)+f"T{12+hour}:00Z",direct=None if direct is None else direct/3600)
 
 
 def auc(values, labels):

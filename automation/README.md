@@ -120,3 +120,16 @@ The deployment targets project wn3-forecast-518402 and checks the response from 
 Review the [WeatherNext terms](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf) before deployment. This design assumes non-retrievable derived estimates qualify for publication. Google has not confirmed this individual use. A local IP database filters the Cloud Run forwarding chain and rejects unresolved locations, restricted countries and, conservatively, all of Ukraine and Russia because it cannot resolve disputed regions. IP location is approximate. Keep the database updated by updating the pinned package in automation/soaring and redeploying. Use direct Cloud Run ingress with its platform-provided forwarding header. Do not put a proxy in front that discards the original client address.
 
 To disable the public service without stopping private updates, run `gcloud run services update ridgecast-soaring --project=wn3-forecast-518402 --region=us-east1 --invoker-iam-check`.
+
+### Parcel test
+
+The new worker requests one more upper-air variable (specific humidity) from the Requester Pays ensemble and direct solar radiation from statistics when available. This may increase charges. The browser only receives timestamps and rounded derived results through /parcel.json, under the same access rules as /forecast.json. Standard estimates remain available with older snapshots.
+
+To opt in, start Colima on the configured Mac, then run the following from the repository.
+
+```sh
+git pull --ff-only
+bash automation/setup.sh personal-profiles && bash automation/soaring/deploy.sh
+```
+
+An already cached run stays in place to avoid paying for a repeat download. WN3* can remain until the next successful new cycle. Confirm the parcel endpoint has non-null strengths once that cycle arrives. The service returns missing estimates for profiles without humidity. No historical WeatherNext runs are scheduled.

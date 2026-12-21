@@ -292,22 +292,32 @@ export function usableLift(feet,cap,tempK,solar){
 
 // Central differences from Copernicus GLO-90 samples about 220 m
 // north, south, east and west. Open-Meteo aspect is west of south.
+export const extraLiftSites={
+ ej:{name:'EJ Bowl',feet:3747},peak:{name:'La Cumbre',feet:3997},front:{name:'Lower slopes',feet:2024}
+}
 const slopeSamples={
+ ej:[[34.49403,-119.70265],1051,1060,1085,1130],
+ peak:[[34.4944,-119.7125],1073,1071,1170,1169],
+ front:[[34.4709,-119.6848],583,496,623,550],
  sb:[[34.4809,-119.6848],954,788,862,809],
  ojai:[SITES.ojai.loc,576,378,534,404],
  pine:[SITES.pine.loc,2144,2054,2156,2207]
 }
-export function localLiftURL(id){
+export function terrain(id){
  const [[latitude,longitude],n,s,e,w]=slopeSamples[id]
  const dy=(n-s)/444.8,dx=(e-w)/(533.76*Math.cos(latitude*Math.PI/180))
  const tilt=Math.atan(Math.hypot(dx,dy))*180/Math.PI
  const azimuth=Math.atan2(dx,dy)*180/Math.PI
- const site=SITES[id]
+ return {latitude,longitude,tilt,azimuth}
+}
+export function localLiftURL(id,fields=[]){
+ const {latitude,longitude,tilt,azimuth}=terrain(id)
+ const site=SITES[id]??extraLiftSites[id]
  return 'https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({
   latitude,longitude,timezone:zone,forecast_days:3,models:MODELS.HRRR,
   elevation:Math.round((site.lift?.feet??site.feet)*.3048),
   tilt:tilt.toFixed(1),azimuth:azimuth.toFixed(1),
-  hourly:'temperature_2m,dew_point_2m,boundary_layer_height,global_tilted_irradiance'
+  hourly:['temperature_2m,dew_point_2m,boundary_layer_height,global_tilted_irradiance',...fields].join(','),wind_speed_unit:'ms'
  })
 }
 export function localLift(data,id){

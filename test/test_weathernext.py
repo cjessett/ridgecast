@@ -32,6 +32,7 @@ def fixture(air=False):
         ds[field] = (tuple(dims), np.broadcast_to(np.asarray(val, dtype="float32"), shape))
     if air:
         assign("geopotential", np.asarray([5500,4100,3000,1500,750,80])[:,None]*9.80665)
+        assign("specific_humidity", .004)
         assign("temperature", np.asarray([255,265,275,287,292,297])[:,None])
         assign("u_component_of_wind", np.where(leads%6==0,leads/6,np.nan)[None,:,None,None,None,None])
         assign("v_component_of_wind", np.arange(64)-31.5)
@@ -40,6 +41,7 @@ def fixture(air=False):
         assign("wind_direction_10m_mean", 200)
         assign("temperature_2m_mean", [[295,296],[292,294],[285,286]])
         assign("surface_solar_radiation_downwards_1hr_mean", 1800000)
+        assign("total_sky_direct_solar_radiation_at_surface_1hr_mean", 1080000)
         assign("dewpoint_temperature_2m_mean", 278)
     return ds
 
@@ -78,6 +80,8 @@ class ExportTest(unittest.TestCase):
         result = wn.extract(fixture(),fixture(True),now=self.now)
         first = result["sites"]["sb"][0]
         self.assertEqual(first["solar"],500)
+        self.assertEqual(first["humidity"][0],[1000,.004])
+        self.assertEqual(first["direct"],300)
         self.assertAlmostEqual(first["profile"][0][1],11/6,places=4)
         self.assertAlmostEqual(first["profile"][0][2],0)
         self.assertAlmostEqual(first["profile"][0][0],80,places=2)

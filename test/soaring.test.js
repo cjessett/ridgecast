@@ -52,3 +52,20 @@ test('endpoint rejects arbitrary paths and caches only the filtered output',asyn
  t+=86400000
  assert.equal((await request()).statusCode,503)
 })
+test('parcel endpoint filters private levels and tolerates pre-upgrade snapshots',async()=>{
+ const data=structuredClone(file)
+ const old=estimates(data,now,true)
+ assert.equal(old.sites.sb[0].tol,null)
+ data.sites.sb[0].profile[2][0]=4400
+ data.sites.sb[0].humidity=[[850,.006],[700,.004],[600,.002]]
+ const serve=handler(async()=>data,()=> 'US',()=>now)
+ const get=async url=>{
+  const res={setHeader(){},end(body){this.body=JSON.parse(body)}}
+  await serve({url,method:'GET',headers:{'x-forwarded-for':'8.8.8.8'}},res)
+  return res.body.sites.sb[0]
+ }
+ const parcel=await get('/parcel.json')
+ assert.deepEqual(Object.keys(parcel),['time','tol','strength'])
+ assert.ok(parcel.strength>0)
+ assert.deepEqual(await get('/forecast.json'),estimates(file,now).sites.sb[0])
+})
