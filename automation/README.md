@@ -86,6 +86,16 @@ During a signed-in session the Forecast tab checks the small private file on loa
 
 ## If Cloud Shell cannot reach Artifact Registry
 
+If the registry refuses connections from Cloud Shell, you can run the deployment on your Mac instead. Start Docker Desktop, open Terminal in the Ridgecast checkout and run the following with the same project used for authorization.
+
+```sh
+git pull --ff-only
+gcloud config set project YOUR_PROJECT_ID
+RIDGECAST_CLOUD_BUILD=0 bash automation/setup.sh personal-profiles
+```
+
+This builds a Linux AMD64 image even on Apple Silicon. It uses existing cloud resources and the grant in Secret Manager. The Mac is only needed during deployment. The profiles command opts into Requester Pays. Use personal-surface for surface statistics only.
+
 The local setup reuses the worker image and tries the upload three times. If Docker reports a refused connection to us-east1-docker.pkg.dev, run the same setup command with the remote builder. For personal accounts with paid profiles enabled, use the following from the repository root.
 
 ```sh

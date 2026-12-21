@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Run from Google Cloud Shell in a dedicated, billing-enabled Google Cloud project.
+# Run from a Mac with Docker Desktop and gcloud, or from Google Cloud Shell in a dedicated, billing-enabled Google Cloud project.
 set -euo pipefail
 cd "$(dirname "$0")"
 project=$(gcloud config get-value project 2>/dev/null)
-[[ "$project" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo 'Select your project in Cloud Shell first.'; exit 1; }
+[[ "$project" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo 'Select your project with gcloud config set project first.'; exit 1; }
 region=us-east1
 name=ridgecast-wn3
 worker="$name@$project.iam.gserviceaccount.com"
@@ -66,14 +66,20 @@ assert b["iamConfiguration"]["uniformBucketLevelAccess"]["enabled"]
   dir=$(mktemp -d)
   trap 'rm -rf "$dir"' EXIT
   cp Dockerfile job.py ../scripts/weathernext.py "$dir/"
-  image="$repo/exporter:$(cat "$dir"/* | sha256sum | cut -c1-16)"
+  tag=$(cat "$dir/Dockerfile" "$dir/job.py" "$dir/weathernext.py" |
+    python3 -c 'import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:16])')
+  image="$repo/exporter:$tag"
   if ! gcloud artifacts docker images describe "$image" >/dev/null 2>&1; then
     if [[ "${RIDGECAST_CLOUD_BUILD:-0}" == 1 ]]; then
       gcloud services enable cloudbuild.googleapis.com --project="$project"
       gcloud builds submit "$dir" "${job[@]}" --tag="$image" --timeout=600s
     else
+      docker info >/dev/null 2>&1 || { echo "Start Docker Desktop or your Docker engine and retry." >&2; exit 1; }
       gcloud auth configure-docker "$region-docker.pkg.dev" --quiet
-      docker image inspect "$image" >/dev/null 2>&1 || docker build -t "$image" "$dir"
+      platform=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image" 2>/dev/null || true)
+      if [[ "$platform" != linux/amd64 ]]; then
+        docker build --platform linux/amd64 -t "$image" "$dir"
+      fi
       for delay in 0 5 15; do
         sleep "$delay"
         if docker push "$image"; then break; fi
