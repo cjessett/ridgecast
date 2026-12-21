@@ -456,8 +456,6 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
 .model-tools .switch{flex-wrap:wrap}
 #forecastDays[hidden]{display:none}
 @media(max-width:720px){
- .model-tools .switch{grid-template-columns:repeat(4,minmax(0,1fr))}
- .model-tools .switch button[data-model="WeatherNext 3"]{grid-column:span 2}
  .model-tools .switch button{padding-inline:1px;font-size:.77rem}
  #matrix .date-strip th:first-child{white-space:normal;font-size:.8rem}
 }
@@ -470,5 +468,7 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
 #wnPublic strong,#wnCloudPanel>summary{color:var(--accent)}
 #wnCloudPanel>summary{cursor:pointer}
 #wnPublic,#wnNotes{background:#102333}
-#matrix td.cloud-base{background:#18314b;color:#c2e5ff}
+#matrix .wn-top th{color:var(--accent);white-space:normal;line-height:1.35}
+#matrix .wn-top th small{display:block;font-size:.71rem}
+#wnNotes{padding-block:0}
 .model-tools .paging[hidden],label.group[hidden],.legend[hidden]{display:none}
