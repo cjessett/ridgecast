@@ -8,3 +8,5 @@ worker/index.js
 public/
 __pycache__/
 .flights/
+
+ridgecast-wn3*.json

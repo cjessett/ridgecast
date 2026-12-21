@@ -219,3 +219,45 @@ export function dayScore(flights,metric){
  const i=(scores.length-1)*.9,lo=Math.floor(i)
  return scores[lo]+(scores[Math.ceil(i)]-scores[lo])*(i-lo)
 }
+
+
+// Private point extracts from scripts/weathernext.py. Only normalized values enter
+// the comparison table. All measurements in the exchange file use SI units.
+export const wnModel='WeatherNext 3'
+export function weatherNext(data,siteKey,now=Date.now()){
+ const init=Date.parse(data?.init)
+ const site=SITES[siteKey],items=data?.sites?.[siteKey]
+ if(data?.format!=='ridgecast-wn3-v1'||!['surface','profiles'].includes(data.mode)||
+    !site||!Array.isArray(items)||!items.length||items.length>21||!valid(init)||init>now||
+    init%21600000!==0)throw Error('Choose a Ridgecast WeatherNext 3 forecast file.')
+ if(now-init>=86400000)throw Error('This model run is over 24 hours old. Load a newer forecast.')
+ const bounded=(v,min,max)=>valid(v)&&v>=min&&v<=max?v:null
+ const fahrenheit=k=>bounded(k,150,360)===null?null:(k-273.15)*1.8+32
+ const mph=2.236936292
+ const hours=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',hourCycle:'h23'})
+ const times=new Set()
+ const rows=items.map(item=>{
+  const ms=Date.parse(item?.time)
+  if(!valid(ms)||ms<=init||ms-init>360*3600000||ms%3600000!==0)throw Error('Invalid WeatherNext forecast time.')
+  const date=new Date(ms),hour=hours.format(date),time=dateKey(date)+'T'+hour+':00'
+  if(!['09','12','15'].includes(hour)||times.has(time))throw Error('Unexpected or duplicate WeatherNext time.')
+  times.add(time)
+  const temp=fahrenheit(item.temp),townTemp=fahrenheit(item.townTemp)
+  const speed=bounded(item.speed,0,150),direction=bounded(item.direction,0,360)
+  const surface=speed===null?null:[speed*mph,direction||null]
+  const profile=data.mode==='profiles'
+  const levels=column=>profile&&Array.isArray(column)?column.filter(p=>Array.isArray(p)&&p.length===4&&
+    bounded(p[0],-500,20000)!==null):[]
+  const launch=levels(item.profile)
+  const winds=site.levels.map(ft=>{
+   const source=ft<site.feet?levels(item.low):launch
+   return windAt(source.filter(([,u,v])=>bounded(u,-200,200)!==null&&bounded(v,-200,200)!==null)
+    .map(([z,u,v])=>[z,Math.hypot(u,v)*mph,(Math.atan2(-u,-v)*180/Math.PI+360)%360]),ft)
+  })
+  const top=thermalTop(site.feet*.3048,temp,fahrenheit(item.dew),launch.map(([z,,,t])=>[z,fahrenheit(t)]))
+  return {time,temp,townTemp,top,winds:[surface,...winds],gust:null}
+ })
+ if(!rows.some(r=>r.winds[0]&&valid(r.temp)&&r.time.slice(0,10)>=dateKey(new Date(now))))
+  throw Error('No current WeatherNext 3 forecast for this launch.')
+ return {rows,init,mode:data.mode}
+}

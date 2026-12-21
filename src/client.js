@@ -235,15 +235,83 @@ function tint(k,m){
  if(k==='temp'||k==='townTemp')return v<50?'cool':v<70?'mild':'warm'
  return v<5?'light':v<12?'breeze':v<20?'brisk':'fast'
 }
+const wnStorage='ridgecast:wn3:v1'
+let wnData=null,wnNotice=''
+function forgetWeatherNext(){
+ wnData=null
+ delete forecasts[wnModel]
+ try{sessionStorage.removeItem(wnStorage)}catch{}
+}
+function readWeatherNext(){
+ try{
+  if(!wnData)wnData=JSON.parse(sessionStorage.getItem(wnStorage)||'null')
+  if(wnData)forecasts[wnModel]=weatherNext(wnData,key)
+ }catch(e){
+  if(wnData)wnNotice=e.message
+  forgetWeatherNext()
+ }
+}
+async function importWeatherNext(input){
+ const file=input.files[0],rev=revision
+ if(!file)return
+ input.value=''
+ try{
+  if(file.size>500000)throw Error('Choose the small ridgecast-wn3.json file.')
+  const data=JSON.parse(await file.text())
+  if(revision!==rev)return
+  for(const id of Object.keys(SITES))weatherNext(data,id)
+  wnData=data
+  wnNotice=''
+  forecasts[wnModel]=weatherNext(data,key)
+  try{sessionStorage.setItem(wnStorage,JSON.stringify(data))}catch{}
+  if(data.mode==='surface'&&modelView===wnModel){
+   altitude=0
+   $('#altitude').value='0'
+  }
+  compareRows()
+ }catch(e){
+  if(revision===rev)$('#wnError').textContent=wnNotice=e instanceof SyntaxError?'Invalid JSON. Choose ridgecast-wn3.json.':e.message
+ }
+}
+function updateWeatherNextPanel(){
+ const panel=$('#wnPanel'),wn=forecasts[wnModel]
+ panel.hidden=modelView!==wnModel&&!wn
+ if(panel.hidden)return
+ const solo=modelView===wnModel
+ const surface=wn?.mode==='surface'
+ const notebook='https://colab.research.google.com/github/cjessett/ridgecast/blob/main/weathernext.ipynb'
+ const controls='<div class="group">'+external(notebook,'Open Colab ↗','pill')+
+  '<button type="button" class="pill" id="wnImport">'+(wn?'Replace file':'Load forecast')+'</button>'+
+  (wn?'<button id="wnRemove" class="pill">Remove</button>':'')+'</div>'
+ const title=wn?'WeatherNext 3 · '+(surface?'Surface':'Surface & profiles')+' · Run '+dated(wn.init):'WeatherNext 3 · Private forecast'
+ panel.innerHTML='<div class="wn-actions"><strong>'+title+'</strong>'+controls+'</div>'+
+  (!wn?'<p>Open Colab, run all cells with your approved Google account, then load <b>ridgecast-wn3.json</b> here. Use the forecast file only. Never select a credential file.</p><p>Surface data is the default. Winds aloft and thermal estimates require the optional billed ensemble download.</p>':
+   '<p>Included in the median where available. This file stays in this tab. Load a new run to update it.</p>')+
+  (surface&&altitude?'<p>Winds aloft are unavailable in this file. <button class="source" id="wnSurface">Show surface winds</button></p>':'')+
+  (solo?'<p>Experimental guidance from Google Cloud Storage. No gust field. '+external('https://storage.googleapis.com/weathernext-public/terms-of-use.pdf','WeatherNext terms ↗')+'</p>':'')+
+  '<div role="alert" id="wnError">'+esc(wnNotice)+'</div>'
+}
+const wnExpired=()=>forecasts[wnModel]&&Date.now()-forecasts[wnModel].init>=86400000
+setInterval(()=>{if(tab==='forecast'&&wnExpired())compareRows()},30000)
 function compareRows(){
+ if(wnExpired()){
+  forgetWeatherNext()
+  wnNotice='Run expired. Load a newer forecast.'
+ }
+ updateWeatherNextPanel()
+ const included=forecasts[wnModel]?[...modelNames,wnModel]:modelNames
+ const empty=modelView===wnModel&&!forecasts[wnModel]
+ $('#forecastDays').hidden=empty
+ if(empty)$('#matrix').innerHTML=''
+
  const ready=modelNames.every(n=>n in forecasts)
  const metrics=[['speed','Speed',unit],['direction','Direction',''],['gust','Gust', 'surface'],['townTemp',site.town.name,'temp °F'],['temp','Launch','temp °F'],['top','Thermal top','ft MSL']]
- const groups=modelView==='All models'?['Median',...modelNames]:[modelView]
- $('#matrix').innerHTML=groups.map(n=>{
+ const groups=modelView==='All models'?['Median',...included]:[modelView]
+ if(!empty)$('#matrix').innerHTML=groups.map(n=>{
   const isMedian=n==='Median'
   const pending=isMedian?!ready:!(n in forecasts)
   const points=pending?[]:forecastDates.flatMap(d=>periods.map(h=>{
-   const rows=(isMedian?modelNames:[n]).map(name=>atTime(forecasts[name],d,h))
+   const rows=(isMedian?included:[n]).map(name=>atTime(forecasts[name],d,h))
    return forecastMetrics(rows,altitude,site.feet)
   }))
   const days=forecastDates.map((date,i)=>{
@@ -268,15 +336,19 @@ function compareRows(){
 }
 function models(rev){
  forecasts={}
+ readWeatherNext()
  forecastDates=currentDates()
  const select=`<label class="group muted">Wind altitude <select id="altitude" class="pill">${labels.map((l,i)=>`<option value="${i}" ${altitude===i?'selected':''}>${l}</option>`).join('')}</select></label>`
- const options=['Median',...modelNames,'All models'].map(n=>`<button data-model="${n}" aria-pressed="${modelView===n}">${n}</button>`).join('')
+ const options=['Median',...modelNames,wnModel,'All models'].map(n=>`<button data-model="${n}" aria-pressed="${modelView===n}">${n}</button>`).join('')
  $('#view').innerHTML=`<section class="panel">${titlebar('forecast','Model comparison',select)}
  <div class="model-tools"><div class="switch" role="group" aria-label="Forecast model">${options}</div>${arrows('forecastDays')}</div>
+ <input type="file" id="wnFile" hidden accept=".json,application/json">
+ <div id="wnPanel" class="hint" hidden></div>
  <div class="scroll day-scroll" id="forecastDays" tabindex="0" role="region" aria-label="Seven-day model forecast"><table id="matrix" aria-label="Forecast by day and time"></table></div>${legend()}
  <div id="missing"></div><div class="hint">A dash means no forecast at that time or level. Stable means the model shows no dry lift from the forecast point.
  <details class="method"><summary>Data sources and calculations</summary>
  <p>${external('https://open-meteo.com/en/docs','Open-Meteo')} provides the best-match forecast for Overview and Hourly. This view compares NOAA RRFS and HRRR over the continental US, ECMWF IFS 0.25° and global GFS. Each model has its own forecast window.</p>
+ <p>WeatherNext 3 uses the latest complete 15-day cycle available when you export. Hourly surface data uses 0.1° ensemble means at the nearest grid points, without a launch elevation correction. Optional 0.25° upper-air data averages 64 members and interpolates six-hour profiles to local times. The estimated thermal top uses that mean profile. The terrain and vertical resolution limit local accuracy. Check observations and official forecasts.</p>
  <p>Wind altitude controls speed and direction. Surface winds and gusts are at 10 m above ground. Gusts cover the preceding hour. Temperature is at 2 m above ground. Winds aloft use interpolated pressure-level wind vectors and heights.</p>
  <p>Each median uses the available models for that time and measurement. Directions account for north wraparound. VRB indicates no common directional semicircle or missing direction.</p>
  <p>Thermal tops use the hourly air temperature at ${site.peak} and a dry lapse rate of 9.8°C/km. The estimate ends where the rising air cools to the model’s ambient temperature or reaches its estimated condensation level, whichever comes first.</p>
@@ -761,8 +833,12 @@ document.addEventListener('click',e=>{
  if(b.dataset.flightday){flightDate=b.dataset.flightday;showFlights();$('.days .active')?.scrollIntoView({block:'nearest',inline:'nearest'})}
  if(b.dataset.step)slide(b)
  if(b.dataset.hours){allHours=b.dataset.hours==='all';render()}
+ if(b.id==='wnImport')$('#wnFile').click()
+ if(b.id==='wnRemove'){forgetWeatherNext();wnNotice='';compareRows()}
+ if(b.id==='wnSurface'){altitude=0;$('#altitude').value='0';compareRows()}
  if(b.dataset.model){
   modelView=b.dataset.model
+  if(modelView===wnModel&&forecasts[wnModel]?.mode==='surface'){altitude=0;$('#altitude').value='0'}
   document.querySelectorAll('[data-model]').forEach(el=>el.setAttribute('aria-pressed',el===b))
   compareRows()
  }
@@ -781,6 +857,7 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#choices').hidden){menu(false);$('#sites').focus()}})
 document.addEventListener('change',e=>{
+ if(e.target.id==='wnFile')importWeatherNext(e.target)
  if(e.target.id==='heatMetric'){heatMetric=e.target.value;paintHeat()}
  if(e.target.id==='heatMonth'){heatMonth=e.target.value;paintHeat()}
  if(e.target.id==='historyDate')selectHistory(e.target.value)
@@ -802,3 +879,5 @@ window.addEventListener('hashchange',()=>{window.scrollTo(0,0);render()})
 let last=Date.now()
 setInterval(()=>{if(!document.hidden&&Date.now()-last>1200000&&tab!=='live'&&tab!=='flights'){last=Date.now();refresh()}},60000)
 render()
+
+

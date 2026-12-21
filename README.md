@@ -56,3 +56,24 @@ Flights provides seven days of XContest flights with a dated Updraft forecast li
 Flight History links to the first California Weather Watch upload published on each Pacific calendar day. The data branch stores the video ID and publication timestamp in `flights.json` under `archive.videos[date]`. The initial backfill used publication timestamps from the channel's public uploads playlist (UUxP03_yX4c3bls54jfCz-_w). Each live refresh merges the latest Atom feed with the saved entries, keeping the earliest timestamp for each date. If a date has no match, Flight History offers a channel search. Recent flights can still show the previous day's video with a label. Overview uses the latest upload.
 
 Flight history loads one calendar year at a time from the Pages archive. Each site request includes an explicit month with both date bounds because unbounded XContest queries can return just the 50 highest scores. A month is recorded only after all four sites and their result pages pass validation. The importer falls back to individual days if a monthly response fails validation. The data branch stores the archive, weekly index and video dates. The old Actions cache is read only during initial migration.
+
+
+## WeatherNext 3
+
+In **Forecast → WeatherNext 3**, open [Colab](https://colab.research.google.com/github/cjessett/ridgecast/blob/main/weathernext.ipynb), run all cells under your approved personal Google account, then choose **Load forecast** in Ridgecast and select `ridgecast-wn3.json`. The file covers all three sites. The app uses tab session storage, never uploads the file and excludes runs 24 hours after initialization. Use **Remove** to clear the tab copy. Repeat the export for a newer run. No Google credentials belong in Ridgecast or GitHub Actions. Keep the export private under the [real-time data terms](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf).
+
+- By default only the [statistics store](https://developers.google.com/weathernext/guides/gcs) is read. It supplies mean 10 m wind speed and direction and mean 2 m temperatures at the nearest launch and town/LZ grid points. They use model terrain without elevation correction. Nearby locations can share a cell.
+- For **paid** pressure levels check `include_profiles` and enter a billing-enabled Google Cloud project ID with Service Usage permission. The ensemble store uses Requester Pays. Costs depend on the underlying chunks read, even for a small export. The exporter averages 64 members at each pressure level and linearly interpolates six-hour profiles to 9 AM, noon and 3 PM Pacific. Ridgecast derives winds at selected MSL heights and estimates thermal tops from the mean profile. Coarse terrain, model levels below terrain and the spacing between levels limit accuracy.
+- Both modes use the latest processed 360-hour initialization common to the selected groups. A single model contributes once per available measurement to the median. No gusts are supplied. Use this experimental guidance alongside official forecasts and observations.
+
+### Local export instead of Colab
+
+Use Python 3.11+ in a virtual environment and sign in with the approved account.
+
+```sh
+python -m pip install 'xarray>=2025.9' 'zarr>=3.1.3,<4' 'obstore>=0.12,<0.13' google-auth requests
+gcloud auth application-default login
+python scripts/weathernext.py
+```
+
+Only add `--billing-project PROJECT_ID` to opt into paid reads. For offline verification run `python -m unittest discover -s test -p test_weathernext.py`. When editing the exporter, keep the notebook definition cell in sync with the Python source above its CLI entry point.
