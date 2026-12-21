@@ -454,9 +454,10 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
  #matrix .date-strip th:first-child{white-space:normal;font-size:.8rem}
 }
 #wnPublic strong{color:var(--accent)}
-#matrix .wn-top>*{border-top:4px solid #58798c}
+#matrix .wn-header th:first-child{position:static;background:#16313e;padding-block:5px;font-size:.8rem;color:var(--accent);text-align:left}
+#matrix .wn-header span{position:sticky;left:clamp(8px,2vw,18px)}
 #wnPublic,#wnNotes{background:#102333}
-#matrix :is(.wn-top,.wn-strength) th{color:var(--accent);white-space:normal;line-height:1.35}
+#matrix :is(.wn-top,.wn-strength) th{white-space:normal;line-height:1.35}
 #matrix :is(.wn-top,.wn-strength) th small{display:block;font-size:.71rem}
 #wnNotes{padding-block:0}
 .model-tools .paging[hidden],label.group[hidden],.legend[hidden]{display:none}

@@ -273,7 +273,8 @@ function compareRows(){
  $('#wnNotes').hidden=!soaring
  const wnPoints=forecastDates.flatMap(d=>periods.map(h=>atTime(soaring,d,h)))
  const source=site.lift?.name??site.peak,feet=site.lift?.feet??site.feet
- const thermalRow='<tr class="wn-top"><th scope="row">WeatherNext 3<small>Top of usable lift · ft MSL</small></th>'+
+ const thermalRow=`<tr class="wn-header"><th colspan="${wnPoints.length+1}"><span>WeatherNext 3</span></th></tr>`+
+  '<tr class="wn-top"><th scope="row">Top of usable lift<small>ft MSL</small></th>'+
   wnPoints.map(m=>{
    const v=m?.tol
    return `<td class="${v>0?(v<feet+2000?'low-lift':'high-lift'):''}" title="${source} · 1.2 m/s sink · ft MSL">${!valid(v)?'—':v===0?'Weak':v.toLocaleString('en-US')}</td>`
