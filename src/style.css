@@ -461,3 +461,7 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
 #matrix :is(.wn-top,.wn-strength) th small{display:block;font-size:.71rem}
 #wnNotes{padding-block:0}
 .model-tools .paging[hidden],label.group[hidden],.legend[hidden]{display:none}
+#matrix :is(.wn-top,.wn-strength) td small{display:block;font-size:clamp(.55rem,1vw,.64rem);font-weight:500;color:#c4d7e3;margin-top:3px;white-space:normal}
+#matrix :is(.wn-top,.wn-strength) .lift-split{background:#392e21;color:#ffdc9d}
+#matrix :is(.wn-top,.wn-strength) .lift-split small{color:#ffdc9d}
+#matrix :is(.wn-top,.wn-strength) .lift-split small:first-child{margin-top:0;font-weight:700}

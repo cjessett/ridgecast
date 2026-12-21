@@ -235,7 +235,7 @@ function tint(k,m){
  if(k==='temp'||k==='townTemp')return v<50?'cool':v<70?'mild':'warm'
  return v<5?'light':v<12?'breeze':v<20?'brisk':'fast'
 }
-let soaring=null,soaringStatus=''
+let localForecast=null,soaring=null,soaringStatus=''
 async function loadSoaring(rev){
  soaring=null
  soaringStatus='Loading WeatherNext 3 estimates…'
@@ -271,15 +271,23 @@ function compareRows(){
  }
  $('#wnPublic').innerHTML=soaring?'<strong>WeatherNext 3</strong> · Run '+dated(soaring.init):esc(soaringStatus)
  $('#wnNotes').hidden=!soaring
- const wnPoints=forecastDates.flatMap(d=>periods.map(h=>atTime(soaring,d,h)))
+ const wnPoints=forecastDates.flatMap(d=>periods.map(h=>combineLift(atTime(soaring,d,h),atTime(localForecast,d,h))))
  const source=site.lift?.name??site.peak,feet=site.lift?.feet??site.feet
- const thermalRow=`<tr class="wn-header"><th colspan="${wnPoints.length+1}"><span>WeatherNext 3</span></th></tr>`+
+ const liftValue=(m,k)=>!valid(m?.[k])?'—':k==='strength'?m.strength.toFixed(1):m.tol===0?'Weak':m.tol.toLocaleString('en-US')
+ const liftCell=(m,k)=>{
+  if(!m)return '<td>—</td>'
+  const top=k==='tol'
+  const description=m.local?'WN3 '+liftValue(m.wn,k)+' · HRRR '+liftValue(m.local,k):'WN3 '+liftValue(m,k)
+  const tip=source+' · '+description+(top?' ft MSL · 1.2 m/s sink':' m/s gross')
+  const color=m.split?'lift-split':m.tol>0?(top&&m.tol>=feet+2000?'high-lift':'low-lift'):''
+  const label=m.split?'<small>WN3 '+liftValue(m.wn,k)+'</small>'+'<small>HRRR '+liftValue(m.local,k)+'</small>':
+   liftValue(m,k)+(top?'<small>'+m.method+'</small>':'')
+  return `<td class="${color}" title="${tip}" aria-label="${tip}">${label}</td>`
+ }
+ const thermalRow=`<tr class="wn-header"><th colspan="${wnPoints.length+1}"><span>WeatherNext 3 · HRRR where available</span></th></tr>`+
   '<tr class="wn-top"><th scope="row">Top of usable lift<small>ft MSL</small></th>'+
-  wnPoints.map(m=>{
-   const v=m?.tol
-   return `<td class="${v>0?(v<feet+2000?'low-lift':'high-lift'):''}" title="${source} · 1.2 m/s sink · ft MSL">${!valid(v)?'—':v===0?'Weak':v.toLocaleString('en-US')}</td>`
-  }).join('')+'</tr><tr class="wn-strength"><th scope="row">Thermal strength<small>Peak · m/s gross</small></th>'+
-  wnPoints.map(m=>`<td class="${m?.tol>0?'low-lift':''}" title="${source} · peak updraft before sink">${valid(m?.strength)?m.strength.toFixed(1):'—'}</td>`).join('')+'</tr>'
+  wnPoints.map(m=>liftCell(m,'tol')).join('')+'</tr><tr class="wn-strength"><th scope="row">Thermal strength<small>Peak · m/s gross</small></th>'+
+  wnPoints.map(m=>liftCell(m,'strength')).join('')+'</tr>'
  const ready=modelNames.every(n=>n in forecasts)
  const metrics=[['speed','Speed',unit],['direction','Direction',''],['gust','Gust', 'surface'],['townTemp',site.town.name,'temp °F'],['temp','Launch','temp °F'],['top','Thermal top','ft MSL']]
  const groups=modelView==='All models'?['Median',...modelNames]:[modelView]
@@ -312,6 +320,7 @@ function compareRows(){
 }
 function models(rev){
  forecasts={}
+ localForecast=null
  forecastDates=currentDates()
  const select=`<label class="group muted">Wind altitude <select id="altitude" class="pill">${labels.map((l,i)=>`<option value="${i}" ${altitude===i?'selected':''}>${l}</option>`).join('')}</select></label>`
  const options=['Median',...modelNames,'All models'].map(n=>`<button data-model="${n}" aria-pressed="${modelView===n}">${n}</button>`).join('')
@@ -320,21 +329,26 @@ function models(rev){
  <div class="scroll day-scroll" id="forecastDays" tabindex="0" role="region" aria-label="Seven-day model forecast"><table id="matrix" aria-label="Forecast by day and time"></table></div>${legend()}
  <div id="wnPublic" class="hint" role="status"></div>
  <div id="wnNotes" class="hint" hidden>
- WeatherNext 3 · ${site.lift?.name??site.peak} · ${ft(site.lift?.feet??site.feet)} MSL. Weak means the estimated updraft never exceeds 1.2 m/s sink. Strength is peak rising air before sink.
+ WeatherNext 3 · ${site.lift?.name??site.peak} · ${ft(site.lift?.feet??site.feet)} MSL. WN3 + HRRR shows the midpoint of the two estimates. Amber cells show disagreement, with WN3 above HRRR. WN3 alone covers later periods and gaps. Weak means the estimated updraft never exceeds 1.2 m/s sink. Strength is peak rising air before sink.
  <details class="method"><summary>Lift calculation and attribution</summary>
- <p>Top of usable lift is where the modeled thermal core weakens to 1.2 m/s. We apply that threshold before rounding. The dry layer ends at neutral buoyancy or estimated condensation, whichever comes first. We assume 25% of the previous hour’s incoming sunlight becomes sensible heat and use a simplified ${external('https://ntrs.nasa.gov/citations/20060004052','Allen updraft profile')}. These estimates are uncalibrated and excluded from the model medians.</p>
+ <p>Top of usable lift is where the modeled thermal core weakens to 1.2 m/s. We apply that threshold before rounding. WN3 uses the lower of neutral buoyancy and estimated condensation. HRRR uses mixing depth capped at estimated condensation and sunlight on the local slope. Slope and aspect come from ${external('https://open-meteo.com/en/docs/elevation-api','Copernicus GLO-90 via Open-Meteo')}. Each model is calculated separately. If only one predicts usable lift, we show both results. A midpoint is an experimental summary, not a guaranteed ceiling. We assume 25% of the previous hour’s incoming sunlight becomes sensible heat and use a simplified ${external('https://ntrs.nasa.gov/citations/20060004052','Allen updraft profile')}. These estimates are uncalibrated and excluded from the model medians.</p>
  ${key==='sb'?'<p>Skyport and La Cumbre share the same model grid points. We use Skyport’s elevation for the front slopes. The model cannot resolve individual sunny slopes or the marine layer at launch.</p>':''}
  <p>Source · Google Cloud Storage · © 2024-6 Google LLC. Ridgecast uses Google’s experimental machine-learning forecasts under the ${external('https://storage.googleapis.com/weathernext-public/terms-of-use.pdf','WeatherNext licence terms')}. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</p>
  <p>Approximate IP location uses ${external('https://www.nro.net/','NRO')} statistics under CC BY 4.0.</p></details></div>
  <div id="missing"></div><div class="hint">A dash means no forecast at that time or level. Stable means the model shows no dry lift from the forecast point.
  <details class="method"><summary>Data sources and calculations</summary>
  <p>${external('https://open-meteo.com/en/docs','Open-Meteo')} provides the best-match forecast for Overview and Hourly. This view compares NOAA RRFS and HRRR over the continental US, ECMWF IFS 0.25° and global GFS. Each model has its own forecast window.</p>
- <p>WeatherNext 3 uses the latest complete 15-day cycle available at the scheduled update. Hourly surface data uses 0.1° ensemble means at the nearest grid points, without a launch elevation correction. The 0.25° upper-air forecast averages 64 members and interpolates six-hour profiles to local times. The two lift estimates use that mean profile. The terrain and vertical resolution limit local accuracy. Check observations and official forecasts.</p>
+ <p>WeatherNext 3 uses the latest complete 15-day cycle available at the scheduled update. Hourly surface data uses 0.1° ensemble means at the nearest grid points, without a launch elevation correction. The 0.25° upper-air forecast averages 64 members and interpolates six-hour profiles to local times. The WN3 estimates use that mean profile. The terrain and vertical resolution limit local accuracy. Check observations and official forecasts.</p>
  <p>Wind altitude controls speed and direction. Surface winds and gusts are at 10 m above ground. Gusts cover the preceding hour. Temperature is at 2 m above ground. Winds aloft use interpolated pressure-level wind vectors and heights.</p>
  <p>Each median uses the available models for that time and measurement. Directions account for north wraparound. VRB indicates no common directional semicircle or missing direction.</p>
  <p>The other models’ thermal tops use the hourly air temperature at ${site.peak} and a dry lapse rate of 9.8°C/km. The estimate ends where the rising air cools to the model’s ambient temperature or reaches its estimated condensation level, whichever comes first.</p>
  <p>Stable profiles count as zero rise from ${ft(site.feet)} for the median. Unavailable profiles are excluded. Thermal tops are rounded to 100 ft. Local heating, moisture, wind and terrain can change actual lift.</p></details></div></section>
  <section class="panel">${titlebar('plane','Forecast tools')}<div class="tool-links">${external('https://getupdraft.app/overview','Updraft')}${external('https://www.windy.com/?'+site.loc.join(',')+',10','Windy')}${external('https://ai-weather-guy.com/','AI Weather Guy')}</div></section>`
+ json(localLiftURL(key)).then(data=>{
+  if(rev!==revision)return
+  localForecast=localLift(data,key)
+  compareRows()
+ }).catch(()=>{ /* WeatherNext alone remains available */ })
  loadSoaring(rev)
  compareRows()
  bindSlider('forecastDays')

@@ -264,3 +264,69 @@ export function weatherNext(data,siteKey,now=Date.now(),sourceFeet=SITES[siteKey
   throw Error('No current WeatherNext 3 forecast for this launch.')
  return {rows,init,mode:data.mode}
 }
+
+// Allen (NASA 20060004052), simplified with fixed core/outer radius ratio.
+const sink=1.2, coreRatio=.36, peak=1/4.4
+const shape=r=>3/(1+coreRatio+coreRatio**2)*Math.cbrt(r)*(1-1.1*r)
+export function usableLift(feet,cap,tempK,solar){
+ if(![feet,cap,tempK,solar].every(Number.isFinite)||solar<0||solar>1600||tempK<150||tempK>360)
+  return {tol:null,strength:null}
+ const height=feet*.3048
+ const depth=Math.max(0,(cap-feet)*.3048-2)
+ // Standard-atmosphere pressure and ideal gas density. Heat flux is
+ // a proxy, not a WeatherNext prediction of slope sensible heat.
+ const density=101325*(1-2.25577e-5*height)**5.25588/(287.05*tempK)
+ const scale=Math.cbrt(9.81*(.25*solar)*depth/(density*1004*tempK))
+ const gross=scale*shape(peak)
+ const strength=Math.round(gross*10)/10
+ if(gross<=sink)return {tol:0,strength}
+ // Solve the descending branch for zero net climb before rounding.
+ let lo=peak,hi=1/1.1
+ for(let i=0;i<24;i++){
+  const mid=(lo+hi)/2
+  if(scale*shape(mid)>sink)lo=mid
+  else hi=mid
+ }
+ return {tol:Math.round((height+2+depth*lo)/30.48)*100,strength}
+}
+
+// Central differences from Copernicus GLO-90 samples about 220 m
+// north, south, east and west. Open-Meteo aspect is west of south.
+const slopeSamples={
+ sb:[[34.4809,-119.6848],954,788,862,809],
+ ojai:[SITES.ojai.loc,576,378,534,404],
+ pine:[SITES.pine.loc,2144,2054,2156,2207]
+}
+export function localLiftURL(id){
+ const [[latitude,longitude],n,s,e,w]=slopeSamples[id]
+ const dy=(n-s)/444.8,dx=(e-w)/(533.76*Math.cos(latitude*Math.PI/180))
+ const tilt=Math.atan(Math.hypot(dx,dy))*180/Math.PI
+ const azimuth=Math.atan2(dx,dy)*180/Math.PI
+ const site=SITES[id]
+ return 'https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({
+  latitude,longitude,timezone:zone,forecast_days:3,models:MODELS.HRRR,
+  elevation:Math.round((site.lift?.feet??site.feet)*.3048),
+  tilt:tilt.toFixed(1),azimuth:azimuth.toFixed(1),
+  hourly:'temperature_2m,dew_point_2m,boundary_layer_height,global_tilted_irradiance'
+ })
+}
+export function localLift(data,id){
+ const h=data?.hourly,site=SITES[id],feet=site.lift?.feet??site.feet
+ if(!Array.isArray(h?.time))return {rows:[]}
+ return {rows:h.time.flatMap((time,i)=>{
+  const t=h.temperature_2m?.[i],dew=h.dew_point_2m?.[i]
+  const depth=h.boundary_layer_height?.[i],sun=h.global_tilted_irradiance?.[i]
+  if(![t,dew,depth,sun].every(valid)||depth<0||depth>10000||dew< -100||dew>60)return []
+  const dryDepth=Math.min(Math.max(0,depth-2),125*Math.max(0,t-dew))
+  const result=usableLift(feet,feet+(dryDepth+2)/.3048,t+273.15,sun)
+  return result.tol===null?[]:[{time,...result}]
+ })}
+}
+export function combineLift(wn,local){
+ if(!valid(wn?.tol)||!valid(wn?.strength))return null
+ if(!valid(local?.tol)||!valid(local?.strength)||local.time!==wn.time)return {...wn,method:'WN3'}
+ const split=(wn.tol===0)!==(local.tol===0)
+ return {time:wn.time,method:'WN3 + HRRR',wn,local,split,
+  tol:split?null:Math.round((wn.tol+local.tol)/200)*100,
+  strength:split?null:Math.round((wn.strength+local.strength)*5)/10}
+}

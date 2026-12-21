@@ -84,7 +84,7 @@ For automatic updates using a private bucket, see [scheduled WeatherNext setup](
 
 ### Local lift comparison
 
-HRRR boundary layer depth is an internal input for lift comparisons. The forecast table displays only the resulting lift metrics. Production WeatherNext calculations remain independent pending validation.
+HRRR boundary layer depth is an internal input for lift comparisons. The forecast table displays only the resulting lift metrics. Short-range periods combine separately calculated HRRR and WeatherNext estimates. HRRR uses mixing depth capped at condensation and tilted irradiance from Open-Meteo using local slope and aspect. Both use the same sink threshold. The UI shows midpoint values when both agree on usable lift or weakness, and both values separately on disagreement. WeatherNext alone supplies later periods and HRRR gaps. This experimental midpoint has not been calibrated. The private replay below tests a different depth substitution candidate.
 
 Run the replay from the repository root with Python 3.12 and Node 22+. Keep the EJ CSV outside the repository. The script reads daily flight maxima locally and requests weather by date. It never uploads the CSV or stores raw WeatherNext data.
 
