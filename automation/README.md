@@ -83,3 +83,13 @@ During a signed-in session the Forecast tab checks the small private file on loa
 - Free allowances are shared per billing account. Small charges for Cloud Storage requests, Artifact Registry, logging or transfer remain possible. Set [billing alerts](https://console.cloud.google.com/billing/budgets) and check actual SKUs after the first run. Alerts do not cap spending. Remove unused container versions when updating. No billing account or budget is changed by the script.
 - Run `bash automation/setup.sh pause` to stop scheduling or `bash automation/setup.sh resume` to restart. Pausing leaves stored data and images intact. To retire this setup, delete its scheduler entry, job, output bucket, container repository, OAuth client and two service accounts in the dedicated project. No project deletion is needed.
 - Code updates to the Pages UI deploy through GitHub. To deploy changed worker code, pull main in Cloud Shell and repeat step 2. Existing deployments reuse the image when its build inputs are unchanged.
+
+## If Cloud Shell cannot reach Artifact Registry
+
+The local setup reuses the worker image and tries the upload three times. If Docker reports a refused connection to us-east1-docker.pkg.dev, run the same setup command with the remote builder. For personal accounts with paid profiles enabled, use the following from the repository root.
+
+```sh
+RIDGECAST_CLOUD_BUILD=1 bash automation/setup.sh personal-profiles
+```
+
+This enables Cloud Build when the image is missing. It stages only the Dockerfile and two Python source files. Google builds and pushes the image in us-east1. Build time, staging storage and logs can incur costs. The Cloud Build identity needs permission to write to the Artifact Registry repository. An upload failure happens before the forecast job executes. No new sign-in is needed for a transport failure.

@@ -62,15 +62,27 @@ assert b["iamConfiguration"]["uniformBucketLevelAccess"]["enabled"]
   repo="$region-docker.pkg.dev/$project/$name"
   gcloud artifacts repositories describe "$name" "${timer[@]}" >/dev/null 2>&1 ||
     gcloud artifacts repositories create "$name" "${timer[@]}" --repository-format=docker
-  # Build locally in Cloud Shell. No Cloud Build source bucket, keys or project files.
+  # Both builders get only the three worker files, never the checkout or credentials.
   dir=$(mktemp -d)
   trap 'rm -rf "$dir"' EXIT
   cp Dockerfile job.py ../scripts/weathernext.py "$dir/"
   image="$repo/exporter:$(cat "$dir"/* | sha256sum | cut -c1-16)"
   if ! gcloud artifacts docker images describe "$image" >/dev/null 2>&1; then
-    gcloud auth configure-docker "$region-docker.pkg.dev" --quiet
-    docker build -t "$image" "$dir"
-    docker push "$image"
+    if [[ "${RIDGECAST_CLOUD_BUILD:-0}" == 1 ]]; then
+      gcloud services enable cloudbuild.googleapis.com --project="$project"
+      gcloud builds submit "$dir" "${job[@]}" --tag="$image" --timeout=600s
+    else
+      gcloud auth configure-docker "$region-docker.pkg.dev" --quiet
+      docker image inspect "$image" >/dev/null 2>&1 || docker build -t "$image" "$dir"
+      for delay in 0 5 15; do
+        sleep "$delay"
+        if docker push "$image"; then break; fi
+        if [[ "$delay" == 15 ]]; then
+          echo "Upload failed. For a remote build, run RIDGECAST_CLOUD_BUILD=1 bash automation/setup.sh $1" >&2
+          exit 1
+        fi
+      done
+    fi
   fi
   gcloud run jobs deploy "$name" "${job[@]}" --image="$image" --service-account="$worker" --set-env-vars="$env" "${secrets[@]}" --cpu=1 --memory=2Gi --tasks=1 --parallelism=1 --task-timeout=600s --max-retries=0 --quiet
   gcloud run jobs execute "$name" "${job[@]}" --wait
