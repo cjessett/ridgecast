@@ -84,7 +84,7 @@ For automatic updates using a private bucket, see [scheduled WeatherNext setup](
 
 ### Local lift comparison
 
-The HRRR boundary layer row uses Open-Meteo boundary_layer_height in metres, converted to feet above model terrain and rounded to hundreds. It stays separate from the model medians and WeatherNext. Mixing depth can include mechanical mixing. Neither a climb ceiling nor a flight decision follows from this value alone.
+HRRR boundary layer depth is an internal input for lift comparisons. The forecast table displays only the resulting lift metrics. Production WeatherNext calculations remain independent pending validation.
 
 Run the replay from the repository root with Python 3.12 and Node 22+. Keep the EJ CSV outside the repository. The script reads daily flight maxima locally and requests weather by date. It never uploads the CSV or stores raw WeatherNext data.
 
