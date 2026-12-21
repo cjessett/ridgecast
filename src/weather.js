@@ -341,3 +341,16 @@ export function combineLift(wn,local){
   tol:split?null:Math.round((wn.tol+local.tol)/200)*100,
   strength:split?null:Math.round((wn.strength+local.strength)*5)/10}
 }
+
+// Aggregate points within a model first so each model gets one vote.
+// Weak means zero rise above the source, never an altitude of sea level.
+export const regionalPoints=id=>id==='sb'?['sb','ej','peak']:[id]
+export function aggregateLift(samples,acrossModels=false){
+ const tops=samples.filter(s=>valid(s?.tol))
+ const speeds=samples.map(s=>s?.strength).filter(valid)
+ const reduce=values=>acrossModels?median(values):values.length?values.reduce((a,b)=>a+b,0)/values.length:null
+ const feet=reduce(tops.map(s=>s.feet))
+ const tol=reduce(tops.map(s=>s.tol||s.feet))
+ return {feet,tol:tol!==null&&tol<=feet?0:tol,strength:reduce(speeds),
+  counts:{tol:tops.length,strength:speeds.length}}
+}
