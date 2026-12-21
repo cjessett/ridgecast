@@ -3,9 +3,31 @@ import json
 import os
 from datetime import datetime, timezone
 
+import numpy as np
 import weathernext as wn
 
 OBJECT = "ridgecast-wn3.json"
+
+
+def add_sunlight(session, path, generation, surface, init):
+    """Migrate a matching snapshot without another paid ensemble read."""
+    response = session.get(f"{path}/{OBJECT}", params={"alt":"media", "generation":generation}, timeout=20)
+    response.raise_for_status()
+    data = response.json()
+    if data["init"] != str(init)+"Z":
+        raise ValueError("Snapshot cycle mismatch")
+    start = datetime.fromisoformat(data["init"])
+    def lead(row):
+        return int((datetime.fromisoformat(row["time"]) - start).total_seconds() // 3600)
+    hours = {lead(row) for rows in data["sites"].values() for row in rows if row.get("profile")}
+    solar = wn.crop(surface, init, [wn.SOLAR], hours)
+    for site, rows in data["sites"].items():
+        y, x = wn.grid_index(solar, wn.SITES[site][0])
+        values = solar[wn.SOLAR].isel(lat=y, lon=x)
+        for row in rows:
+            if row.get("profile"):
+                row["solar"] = wn.num(values.sel(lead_time=np.timedelta64(lead(row), "h")).item()/3600)
+    return data
 
 
 def refresh(session, provider, bucket, project, now):
@@ -26,22 +48,31 @@ def refresh(session, provider, bucket, project, now):
     def cached(cycles):
         stamp = str(max(cycles)) + "Z"
         return previous.get("mode") == mode and previous.get("init", "") >= stamp
-    if cached(ready):
+    data = None
+    upgrade = project and previous.get("mode") == mode and previous.get("solar") != "1"
+    if upgrade and cached(ready):
+        data = add_sunlight(session, path, generation, surface, max(ready))
+    elif cached(ready):
         return "Already current"
     air = None
-    if project:
+    if project and data is None:
         air = wn.open_group(provider, project)
         ready &= wn.runs(air, now)
         if not ready:
             raise ValueError("No common recent cycle")
-        if cached(ready):
+        if upgrade and cached(ready):
+            data = add_sunlight(session, path, generation, surface, max(ready))
+        elif cached(ready):
             return "Waiting for a newer common cycle"
-    data = wn.extract(surface, air, now)
+    if data is None:
+        data = wn.extract(surface, air, now)
+    if project and any(not any(r.get("solar") is not None for r in rows) for rows in data["sites"].values()):
+        raise ValueError("Missing WeatherNext sunlight")
     if data["init"] < previous.get("init", ""):
         raise ValueError("Refusing to replace a newer cycle")
     # Single generation-conditional upload keeps the prior file on failure.
     meta = dict(name=OBJECT, contentType="application/json", cacheControl="private,no-store",
-                metadata=dict(init=data["init"], mode=mode))
+                metadata=dict(init=data["init"], mode=mode, solar="1" if project else "0"))
     boundary = "ridgecast-wn3-multipart"
     body = "".join(f"--{boundary}\r\nContent-Type: application/json\r\n\r\n"
                    + json.dumps(part, separators=(",", ":"), allow_nan=False) + "\r\n"

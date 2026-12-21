@@ -39,6 +39,7 @@ def fixture(air=False):
         assign("wind_speed_10m_mean", 4)
         assign("wind_direction_10m_mean", 200)
         assign("temperature_2m_mean", [[295,296],[292,294],[285,286]])
+        assign("surface_solar_radiation_downwards_1hr_mean", 1800000)
         assign("dewpoint_temperature_2m_mean", 278)
     return ds
 
@@ -76,6 +77,7 @@ class ExportTest(unittest.TestCase):
     def test_profiles(self):
         result = wn.extract(fixture(),fixture(True),now=self.now)
         first = result["sites"]["sb"][0]
+        self.assertEqual(first["solar"],500)
         self.assertAlmostEqual(first["profile"][0][1],11/6,places=4)
         self.assertAlmostEqual(first["profile"][0][2],0)
         self.assertAlmostEqual(first["profile"][0][0],80,places=2)

@@ -456,7 +456,7 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
 #wnPublic strong{color:var(--accent)}
 #matrix .wn-top>*{border-top:4px solid #58798c}
 #wnPublic,#wnNotes{background:#102333}
-#matrix .wn-top th{color:var(--accent);white-space:normal;line-height:1.35}
-#matrix .wn-top th small{display:block;font-size:.71rem}
+#matrix :is(.wn-top,.wn-strength) th{color:var(--accent);white-space:normal;line-height:1.35}
+#matrix :is(.wn-top,.wn-strength) th small{display:block;font-size:.71rem}
 #wnNotes{padding-block:0}
 .model-tools .paging[hidden],label.group[hidden],.legend[hidden]{display:none}

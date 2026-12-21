@@ -33,8 +33,8 @@ import sys,json
 data=json.load(sys.stdin)
 assert set(data)=={"init","sites"} and set(data["sites"])=={"sb","ojai","pine"}
 for key,rows in data["sites"].items():
-    assert rows and all(set(row)=={"time","top","cloudBase"} for row in rows)
-    assert any(row["cloudBase"] is not None for row in rows)
+    assert rows and all(set(row)=={"time","tol","strength"} for row in rows)
+    assert any(row["strength"] is not None for row in rows)
     print(key, len(rows), "forecast periods")
 '
-echo 'Verified. Visit https://cjessett.github.io/ridgecast/#forecast and select WeatherNext 3.'
+echo 'Verified. Visit https://cjessett.github.io/ridgecast/#forecast to see both WeatherNext 3 lift rows.'

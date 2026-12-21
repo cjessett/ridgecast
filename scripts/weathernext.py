@@ -18,6 +18,7 @@ SITES = {
     "pine": ((34.636, -119.306), (34.561, -119.167), (34.561, -119.167)),
 }
 SURFACE = ["wind_speed_10m_mean", "wind_direction_10m_mean", "temperature_2m_mean"]
+SOLAR = "surface_solar_radiation_downwards_1hr_mean"
 AIR = ["geopotential", "u_component_of_wind", "v_component_of_wind", "temperature"]
 
 
@@ -97,7 +98,7 @@ def extract(surface, air=None, now=None):
             lead = int((time-start).total_seconds() // 3600)
             if lead > 0:
                 hours[lead] = time.isoformat().replace("+00:00", "Z")
-    variables = SURFACE + (["dewpoint_temperature_2m_mean"] if air is not None else [])
+    variables = SURFACE + (["dewpoint_temperature_2m_mean", SOLAR] if air is not None else [])
     surf = crop(surface, init, variables, hours)
     if air is not None:
         steps = {n for h in hours for n in (h//6*6, (h+5)//6*6) if n >= 6}
@@ -113,6 +114,7 @@ def extract(surface, air=None, now=None):
                        direction=num(here.wind_direction_10m_mean.item()),
                        temp=num(here.temperature_2m_mean.item()), townTemp=num(base.temperature_2m_mean.item()))
             if air is not None and h >= 6:
+                row["solar"] = num(here[SOLAR].item() / 3600)  # 1-hour J/m² to W/m²
                 row["dew"] = num(here.dewpoint_temperature_2m_mean.item())
                 row["profile"] = profile(upper, launch, h)
                 if low:

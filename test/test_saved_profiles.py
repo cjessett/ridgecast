@@ -8,7 +8,7 @@ class SnapshotTest(unittest.TestCase):
     def setUp(self):
         self.init = datetime(2026, 12, 21, 0, tzinfo=timezone.utc)
         self.data = dict(format="ridgecast-wn3-v1", mode="profiles", init="2026-12-21T00:00:00Z",
-                         sites={site: [dict(dew=280, profile=[[1400, 1, 2, 284], [3000, 3, 4, 270]])]
+                         sites={site: [dict(solar=500, dew=280, profile=[[1400, 1, 2, 284], [3000, 3, 4, 270]])]
                                 for site in ("sb", "ojai", "pine")})
 
     def test_valid_without_object_metadata(self):

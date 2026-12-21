@@ -60,13 +60,13 @@ Flight history loads one calendar year at a time from the Pages archive. Each si
 
 ## WeatherNext 3
 
-**Forecast** shows the WeatherNext 3 thermal top as the last row of each model and median table, rounded to 100 ft MSL. Its contribution to the median is counted once. The [public service](automation/README.md#public-soaring-estimates) needs a one-time deployment in addition to the private job.
+**Forecast** ends each comparison table with two experimental WeatherNext 3 estimates. Top of usable lift is the upper crossing of 1.2 m/s sink in ft MSL. Thermal strength is peak gross core velocity in m/s. Neither enters the thermal-top median. Santa Barbara uses Skyport at 2,900 ft for these rows. See the [assumptions and deployment steps](automation/README.md#public-soaring-estimates).
 
-Ridgecast reads only the derived thermal top from the public service. Private forecast exports stay separate from the website. Keep them private under the [real-time data terms](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf).
+Private forecast exports stay separate from the website. Keep them private under the [real-time data terms](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf).
 
 - By default only the [statistics store](https://developers.google.com/weathernext/guides/gcs) is read. It supplies mean 10 m wind speed and direction and mean 2 m temperatures at the nearest launch and town/LZ grid points. They use model terrain without elevation correction. Nearby locations can share a cell.
 - For **paid** pressure levels check `include_profiles` and enter a billing-enabled Google Cloud project ID with Service Usage permission. The ensemble store uses Requester Pays. Costs depend on the underlying chunks read, even for a small export. The exporter averages 64 members at each pressure level and linearly interpolates six-hour profiles to 9 AM, noon and 3 PM Pacific. Ridgecast derives winds at selected MSL heights and estimates thermal tops from the mean profile. Coarse terrain, model levels below terrain and the spacing between levels limit accuracy.
-- Both modes use the latest processed 360-hour initialization common to the selected groups. A single model contributes once per available measurement to the median. No gusts are supplied. Use this experimental guidance alongside official forecasts and observations.
+- Both modes use the latest processed 360-hour initialization common to the selected groups. No gusts are supplied. Use this experimental guidance alongside official forecasts and observations.
 
 ### Local export instead of Colab
 

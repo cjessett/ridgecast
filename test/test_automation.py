@@ -52,6 +52,20 @@ class AutomationTest(unittest.TestCase):
         self.session.post.assert_called_once()
 
     @patch.object(job.wn if xarray else Mock(), 'open_group')
+    def test_cached_profiles_gain_solar_without_billed_reads(self, read):
+        saved = job.wn.extract(fixture(),fixture(True),now=NOW)
+        for rows in saved['sites'].values():
+            for row in rows:
+                row.pop('solar',None)
+        read.return_value = fixture()
+        self.session.get.return_value.status_code = 200
+        self.session.get.return_value.json.side_effect = [
+            dict(generation='42',metadata=dict(mode='profiles',init=saved['init'])),saved]
+        self.refresh('test-project')
+        read.assert_called_once_with('provider')
+        self.assertIn(b'"solar":500.0',self.session.post.call_args.kwargs['data'])
+
+    @patch.object(job.wn if xarray else Mock(), 'open_group')
     def test_missing_profile_does_not_publish(self, read):
         upper = fixture(True)
         upper['is_processed'][:]=False

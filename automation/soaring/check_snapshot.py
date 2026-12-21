@@ -20,10 +20,10 @@ def check(data, now):
     for site in ("sb", "ojai", "pine"):
         rows = data["sites"].get(site)
         if not isinstance(rows, list) or not any(
-            isinstance(row, dict) and row.get("dew") is not None and row.get("profile")
+            isinstance(row, dict) and row.get("dew") is not None and row.get("profile") and row.get("solar") is not None
             for row in rows
         ):
-            raise ValueError(f"Snapshot lacks a usable temperature profile and dew point for {site}.")
+            raise ValueError(f"Snapshot lacks a usable profile, dew point or sunlight for {site}. Run bash automation/setup.sh personal-profiles.")
     return init
 
 

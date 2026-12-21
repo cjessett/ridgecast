@@ -1,7 +1,7 @@
 export const launchCodes={'EJ Bowl':'MzA3MA.i-Dv49EdvLvP',VOR:'NTM3Ng.MUwwVm8qOWcG',Skyport:'MjAxMw.NLNIO60jT8y_',Nuthouse:'Mzk3NA.nyJCEVt1_2_F'}
 const ojaiTown={name:'Ojai',loc:[34.4488,-119.2429],meters:228}
 export const SITES={
- sb:{town:{name:'Santa Barbara',loc:[34.4208,-119.6982],meters:15},name:'Santa Barbara',peak:'La Cumbre Peak',feet:3997,loc:[34.4944,-119.7125],low:[34.450,-119.714],valley:'Santa Barbara foothills',levels:[3000,5000]},
+ sb:{lift:{name:'Skyport',feet:2900},town:{name:'Santa Barbara',loc:[34.4208,-119.6982],meters:15},name:'Santa Barbara',peak:'La Cumbre Peak',feet:3997,loc:[34.4944,-119.7125],low:[34.450,-119.714],valley:'Santa Barbara foothills',levels:[3000,5000]},
  ojai:{town:ojaiTown,name:'Ojai',peak:'Nuthouse',feet:1719,loc:[34.486,-119.291],levels:[3000,5000]},
  pine:{town:{name:'LZ · 4,000 ft',loc:[34.561,-119.167],meters:1219.2},name:'Pine Mountain',peak:'South launch',feet:7000,loc:[34.636,-119.306],low:[34.561,-119.167],valley:'Piedra Blanca',levels:[5000,6500,8000]}
 }
@@ -224,7 +224,7 @@ export function dayScore(flights,metric){
 // Private point extracts from scripts/weathernext.py. Only normalized values enter
 // the comparison table. All measurements in the exchange file use SI units.
 export const wnModel='WeatherNext 3'
-export function weatherNext(data,siteKey,now=Date.now()){
+export function weatherNext(data,siteKey,now=Date.now(),sourceFeet=SITES[siteKey]?.feet){
  const init=Date.parse(data?.init)
  const site=SITES[siteKey],items=data?.sites?.[siteKey]
  if(data?.format!=='ridgecast-wn3-v1'||!['surface','profiles'].includes(data.mode)||
@@ -255,8 +255,8 @@ export function weatherNext(data,siteKey,now=Date.now()){
     .map(([z,u,v])=>[z,Math.hypot(u,v)*mph,(Math.atan2(-u,-v)*180/Math.PI+360)%360]),ft)
   })
   const dew=profile?fahrenheit(item.dew):null
-  const cloudBase=valid(temp)&&valid(dew)?site.feet+(2+Math.max(0,temp-dew)*5/9*125)/.3048:null
-  const top=thermalTop(site.feet*.3048,temp,dew,launch.map(([z,,,t])=>[z,fahrenheit(t)]))
+  const cloudBase=valid(temp)&&valid(dew)?sourceFeet+(2+Math.max(0,temp-dew)*5/9*125)/.3048:null
+  const top=thermalTop(sourceFeet*.3048,temp,dew,launch.map(([z,,,t])=>[z,fahrenheit(t)]))
   return {time,temp,townTemp,top,cloudBase,winds:[surface,...winds],gust:null}
  })
  if(!rows.some(r=>r.winds[0]&&valid(r.temp)&&r.time.slice(0,10)>=dateKey(new Date(now))))

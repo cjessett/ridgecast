@@ -1,21 +1,32 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {handler,estimates,permitted} from '../automation/soaring/derived.js'
+import {handler,estimates,permitted,usableLift} from '../automation/soaring/derived.js'
 const init='2026-12-20T06:00Z',now=Date.parse('2026-12-20T16:00Z')
 const row={time:'2026-12-20T17:00Z',speed:4,direction:135,temp:293.15,townTemp:298.15,
- dew:283.15,profile:[[1500,3,0,288],[3000,3,0,280],[5500,3,0,270]]}
+ solar:800,dew:283.15,profile:[[1500,3,0,284],[3000,3,0,280],[5500,3,0,270]]}
 const file={format:'ridgecast-wn3-v1',mode:'profiles',init,sites:{sb:[row],ojai:[row],pine:[row]}}
-test('estimates include only heights and timestamps, measured from launch in ft MSL',()=>{
+test('public rows contain only time, usable altitude and gross strength',()=>{
  const result=estimates(file,now)
  assert.deepEqual(Object.keys(result),['init','sites'])
- assert.deepEqual(result.sites.sb,[{time:'2026-12-20T09:00',top:6700,cloudBase:8100}])
- assert.equal(result.sites.pine[0].cloudBase,11100)
- assert.equal(result.sites.ojai[0].cloudBase,5800)
+ for(const rows of Object.values(result.sites))assert.deepEqual(Object.keys(rows[0]),['time','tol','strength'])
+ assert.deepEqual(result.sites.sb,[{time:'2026-12-20T09:00',tol:4800,strength:1.7}])
  assert.throws(()=>estimates({...file,mode:'surface'},now))
  assert.throws(()=>estimates(file,Date.parse(init)+86400000))
- const missing=structuredClone(file)
- missing.sites.sb[0].dew=null
- assert.deepEqual(estimates(missing,now).sites.sb[0],{time:'2026-12-20T09:00',top:null,cloudBase:null})
+ for(const field of ['dew','solar','profile']){
+  const missing=structuredClone(file)
+  missing.sites.sb[0][field]=null
+  assert.deepEqual(estimates(missing,now).sites.sb[0],{time:'2026-12-20T09:00',tol:null,strength:null})
+ }
+})
+test('more sunlight raises the upper sink crossing within the dry layer',()=>{
+ const lift=solar=>usableLift(2900,7500,293,solar)
+ assert.deepEqual(lift(0),{tol:0,strength:0})
+ assert.deepEqual(usableLift(2900,0,293,800),{tol:0,strength:0})
+ assert.equal(lift(50).tol,0)
+ assert.ok(lift(50).strength>0)
+ assert.ok(lift(400).tol>2900&&lift(800).tol>lift(400).tol&&lift(800).tol<7500)
+ assert.ok(lift(800).strength>lift(400).strength)
+ assert.equal(lift(800).tol%100,0)
 })
 test('restricted, unknown and malformed addresses fail closed',()=>{
  for(const code of ['JP','KR','CU','IR','ID','KP','UA','RU',null,undefined,'XX'])

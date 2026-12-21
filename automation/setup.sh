@@ -83,7 +83,7 @@ assert b["iamConfiguration"]["uniformBucketLevelAccess"]["enabled"]
   verb=create
   if gcloud scheduler jobs describe "$name" "${timer[@]}" >/dev/null 2>&1; then verb=update; fi
   gcloud scheduler jobs "$verb" http "$name" "${timer[@]}" --schedule='20 2,8,14,20 * * *' --time-zone=Etc/UTC --http-method=POST --uri="https://run.googleapis.com/v2/projects/$project/locations/$region/jobs/$name:run" --oauth-service-account-email="$scheduler" --max-retry-attempts=0
-  echo "Private forecast ready in $bucket. Connect project $project from the Forecast tab."
+  echo "Private forecast ready in $bucket. For public lift estimates deploy automation/soaring/deploy.sh."
   ;;
  pause|resume) gcloud scheduler jobs "$1" "$name" "${timer[@]}" ;;
  *) echo 'Choose prepare, prepare-personal, surface, profiles, personal-surface, personal-profiles, pause or resume.'; exit 2 ;;

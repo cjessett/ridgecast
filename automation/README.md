@@ -35,7 +35,7 @@ bash automation/setup.sh personal-surface
 bash automation/setup.sh personal-profiles
 ```
 
-The first execution must succeed before a new schedule is created. For the public thermal top row, follow the public soaring estimates setup below. The desktop grant stays on the server. It never belongs in the browser. On changing modes, pause existing schedules before redeploying, then resume after the test.
+The first execution must succeed before a new schedule is created. For the public lift rows, follow the public soaring estimates setup below. The desktop grant stays on the server. It never belongs in the browser. On changing modes, pause existing schedules before redeploying, then resume after the test.
 
 Repeat authorization if revoked or expired. The worker reads the latest secret version at startup. Retire old versions in Secret Manager. To stop, pause the schedule, revoke the dedicated app in Google Account connections, and remove the secret and worker permission. Secret Manager usage may incur costs.
 
@@ -98,17 +98,24 @@ This enables Cloud Build when the image is missing. It stages only the Dockerfil
 
 ## Public soaring estimates
 
-After a successful personal-profiles run, deploy the separate public service once from the Mac with Colima running.
+For the sunlight upgrade run both commands on the Mac with Colima running. A matching cached forecast only needs the extra statistics field. New cycles still use the existing billed profile reads.
 
 ```sh
 cd ~/ridgecast
 git pull --ff-only
+bash automation/setup.sh personal-profiles
 bash automation/soaring/deploy.sh
 ```
 
 The deployment targets project wn3-forecast-518402 and checks the response from the fixed Cloud Run service URL. The reader identity has conditional read access to the existing snapshot object only. It receives no WeatherNext credential. The deployment leaves the scheduled job and private bucket access prevention in place. The service can scale to zero and caches only estimates for five minutes per instance. Browser requests never initiate a model download. Compute, storage, logs and traffic may still incur charges.
 
-At each launch the service estimates the lifting condensation level from 2 m temperature and dew point using 125 m per °C of spread. This is a potential convective cloud base, not a measured ceiling or a prediction that clouds form. The thermal estimate follows Ridgecast’s dry parcel calculation capped at condensation. It returns only the run time, forecast times and these estimates rounded to 100 ft MSL. Stable means zero modeled rise. Missing results remain blank dashes. Only the top contributes to the public top median. Runs expire 24 hours after initialization. Do not use these experimental estimates for flight decisions.
+### Experimental lift estimates
+
+- Santa Barbara uses [Skyport](https://www.bhgc.org/sites/) at 2,900 ft MSL (34.4809, −119.6848) for both rows. It shares the nearest 0.1° surface and 0.25° pressure cells with La Cumbre. Only the reference elevation changes. Ojai uses Nuthouse and Pine uses South launch. Grid temperatures receive no local terrain correction.
+- We approximate convective depth D with the dry parcel rise to neutral buoyancy or condensation (125 m per °C of dewpoint spread), whichever occurs first. This proxy for mixed-layer depth can miss inversions and does not include moist ascent.
+- The hourly downward solar energy divided by 3,600 gives mean W/m². We assume a fixed 25% becomes sensible heat H. The convective scale is the cube root of gHD/(ρ cp T), using standard pressure at the reference height and ideal gas density. The heat fraction is uncalibrated. Soil moisture, slope illumination and wind can change actual lift considerably.
+- We simplify [Allen’s updraft model](https://ntrs.nasa.gov/citations/20060004052) with fixed core radius ratio q = 0.36. At fraction r of D, multiply the scale by 3 r^(1/3) (1 − 1.1 r)/(1 + q + q²). Peak core speed at r = 1/4.4 is gross strength in m/s. A circling pilot can experience much less.
+- Top of usable lift is the upper crossing of 1.2 m/s, rounded to 100 ft MSL. Weak means no positive net climb in this model. Missing data give dashes. Only timestamps and the rounded estimates leave the service. Runs expire after 24 hours. Both estimates are experimental and excluded from medians. Do not use them for flight decisions.
 
 Review the [WeatherNext terms](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf) before deployment. This design assumes non-retrievable derived estimates qualify for publication. Google has not confirmed this individual use. A local IP database filters the Cloud Run forwarding chain and rejects unresolved locations, restricted countries and, conservatively, all of Ukraine and Russia because it cannot resolve disputed regions. IP location is approximate. Keep the database updated by updating the pinned package in automation/soaring and redeploying. Use direct Cloud Run ingress with its platform-provided forwarding header. Do not put a proxy in front that discards the original client address.
 
