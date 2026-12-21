@@ -320,7 +320,7 @@ function compareRows(){
  const areas=regionalPoints(key).map(id=>extraLiftSites[id]?.name??source).join(', ')
  $('#parcelStatus').textContent='HRRR and RRFS · '+areas+'. WeatherNext 3 · '+source+'. '+
   (wnPoints?.some(m=>m.baseline)?'An asterisk marks a standard estimate where the parcel test is unavailable.':'')
- const liftRows=(data,name)=>[['tol','TOUL','ft MSL'],['strength','Thermal strength','Peak · m/s gross']].map(([k,label,unit])=>{
+ const liftRows=(data,name)=>[['tol','Top of usable lift','ft MSL'],['strength','Thermal strength','Peak · m/s gross']].map(([k,label,unit])=>{
   const top=k==='tol'
   const cells=slots.map((_,i)=>{
    if(!data)return '<td aria-label="Loading">…</td>'
@@ -384,7 +384,7 @@ function models(rev){
  <div class="scroll day-scroll" id="forecastDays" tabindex="0" role="region" aria-label="Seven-day model forecast"><table id="matrix" aria-label="Forecast by day and time"></table></div>${legend()}
  <div id="wnPublic" class="hint" role="status"></div>
  <div id="wnNotes" class="hint" hidden>
- TOUL means top of usable lift. Each regional model averages available points separately for each measurement. The lift median uses HRRR, RRFS and WeatherNext 3 once each where available. Weak counts as zero rise above the source. Weak means the estimated updraft never exceeds 1.2 m/s sink. Strength is peak rising air before sink.
+ Each regional model averages available points separately for each measurement. The lift median uses HRRR, RRFS and WeatherNext 3 once each where available. Weak counts as zero rise above the source. Weak means the estimated updraft never exceeds 1.2 m/s sink. Strength is peak rising air before sink.
  <details class="method"><summary>Lift calculation and attribution</summary>
  <p>Parcel test follows rising air through the temperature and moisture profile. It mixes in surrounding air and carries momentum through thin stable layers. Dry lift stops at saturation or the first loss of usable climb. Coarse profiles can miss inversions. The test keeps the same 1.2 m/s sink rate. HRRR and RRFS tests use the selected model alone. Dashes indicate missing or unresolved periods.</p>
  <p>In Standard mode, top of usable lift is where the modeled thermal core weakens to 1.2 m/s. We apply that threshold before rounding. WN3 uses the lower of neutral buoyancy and estimated condensation. We assume 25% of the previous hour’s incoming sunlight becomes sensible heat and use a simplified ${external('https://ntrs.nasa.gov/citations/20060004052','Allen updraft profile')}. These estimates are uncalibrated.</p>
