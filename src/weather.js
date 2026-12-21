@@ -312,11 +312,11 @@ export function terrain(id){
  return {latitude,longitude,tilt,azimuth}
 }
 export function localLiftURL(id,fields=[],model='HRRR'){
- if(!['HRRR','RRFS'].includes(model))throw Error('Unknown parcel model')
+ if(!['HRRR','RRFS','ECMWF','GFS'].includes(model))throw Error('Unknown parcel model')
  const {latitude,longitude,tilt,azimuth}=terrain(id)
  const site=SITES[id]??extraLiftSites[id]
  return 'https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({
-  latitude,longitude,timezone:zone,forecast_days:model==='RRFS'?5:3,models:MODELS[model],
+  latitude,longitude,timezone:zone,forecast_days:({RRFS:5,HRRR:3})[model]??comparisonDays,models:MODELS[model],
   elevation:Math.round((site.lift?.feet??site.feet)*.3048),
   tilt:tilt.toFixed(1),azimuth:azimuth.toFixed(1),
   hourly:['temperature_2m,dew_point_2m,boundary_layer_height,global_tilted_irradiance',...fields].join(','),wind_speed_unit:'ms'

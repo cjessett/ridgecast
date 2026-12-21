@@ -40,3 +40,13 @@ test('RRFS uses its own five-day request and the same terrain as HRRR',()=>{
   for(const field of ['latitude','longitude','tilt','azimuth','hourly','elevation'])assert.equal(h.get(field),r.get(field))
  }
 })
+
+test('global lift profiles request 15 days of model-specific slope radiation and sounding data',()=>{
+ for(const [name,model] of Object.entries({ECMWF:'ecmwf_ifs025',GFS:'ncep_gfs_global'})){
+  const q=new URL(localLiftURL('sb',['surface_pressure'],name)).searchParams
+  assert.equal(q.get('models'),model)
+  assert.equal(q.get('forecast_days'),'15')
+  assert.match(q.get('hourly'),/global_tilted_irradiance/)
+  assert.equal(q.get('elevation'),'884')
+ }
+})

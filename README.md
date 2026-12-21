@@ -84,7 +84,7 @@ For automatic updates using a private bucket, see [scheduled WeatherNext setup](
 
 ### Local lift comparison
 
-HRRR and RRFS each average available Skyport, EJ Bowl and La Cumbre parcel results for Santa Barbara. Ojai and Pine use their own launch points. The lift median uses each regional average and the separate WeatherNext estimate once per variable and period. Weak lift contributes the source elevation. ECMWF and GFS dry tops are excluded.
+HRRR, RRFS, ECMWF and GFS each average available Skyport, EJ Bowl and La Cumbre parcel results for Santa Barbara. Ojai and Pine use their own launch points. The lift median uses each model average and the separate WeatherNext estimate once per variable and period. Weak lift contributes the source elevation. ECMWF and GFS dry tops are excluded.
 
 Run the replay from the repository root with Python 3.12 and Node 22+. Keep the EJ CSV outside the repository. The script reads daily flight maxima locally and requests weather by date. It never uploads the CSV or stores raw WeatherNext data.
 
@@ -105,7 +105,7 @@ The private comparison uses the canonical WeatherNext stores from 2024 onward. I
 
 ### Experimental parcel comparison
 
-The forecast table uses the standard WeatherNext 3 estimate. HRRR and RRFS use their independent parcel calculations.
+The forecast table uses the standard WeatherNext 3 estimate. HRRR, RRFS, ECMWF and GFS use their independent parcel calculations.
 
 [Windy’s article](https://www.windy.com/articles/43897) motivates the experiment. The implementation is independent. It uses a dry entraining plume with potential temperature and specific humidity mixed toward the surrounding sounding. Height increments are at most 10 m. Interpolation cannot resolve inversions missing from the original sounding. Each step integrates virtual-temperature buoyancy minus drag against vertical kinetic energy. Once climb exceeds 1.2 m/s, the first downward crossing ends usable lift. Saturation ends dry ascent. A stopped parcel cannot restart higher up. An unresolved upper crossing is missing. Peak speed is gross vertical air speed. CCL, convective temperature and bulk vector shear are diagnostics only. There is no calibrated shear penalty or in-cloud climb forecast.
 

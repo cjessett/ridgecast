@@ -254,17 +254,16 @@ function tint(k,m){
  if(k==='temp'||k==='townTemp')return v<50?'cool':v<70?'mild':'warm'
  return v<5?'light':v<12?'breeze':v<20?'brisk':'fast'
 }
-const regionalModels=['HRRR','RRFS']
-let regional={},wnLoading=false
-async function loadRegional(model,rev){
+let liftProfiles={},wnLoading=false
+async function loadLiftProfiles(model,rev){
  const profiles=await Promise.all(regionalPoints(key).map(async id=>{
   const feet=extraLiftSites[id]?.feet??site.lift?.feet??site.feet
-  const url=localLiftURL(id,parcelFields,model)
+  const url=localLiftURL(id,parcelFields.filter(k=>!k.startsWith('wind_')),model)
   if(!memo.has(url))memo.set(url,json(url).then(data=>parcelRows(data,feet)).catch(()=>{memo.delete(url);return null}))
   return {feet,profile:await memo.get(url)}
  }))
  if(rev!==revision)return
- regional[model]=profiles
+ liftProfiles[model]=profiles
  compareRows()
 }
 let soaring=null,soaringStatus=''
@@ -307,15 +306,15 @@ function compareRows(){
  const source=site.lift?.name??site.peak,feet=site.lift?.feet??site.feet
  const slots=forecastDates.flatMap(d=>periods.map(h=>[d,h]))
  const pointsByModel={}
- for(const model of regionalModels){
-  if(!regional[model])continue
-  pointsByModel[model]=slots.map(([d,h])=>aggregateLift(regional[model].map(({feet,profile})=>({
+ for(const model of modelNames){
+  if(!liftProfiles[model])continue
+  pointsByModel[model]=slots.map(([d,h])=>aggregateLift(liftProfiles[model].map(({feet,profile})=>({
    ...atTime(profile,d,h),feet
   }))))
  }
  const wnPoints=wnLoading?null:slots.map(([d,h])=>({...atTime(soaring,d,h),feet}))
- const medianPoints=wnPoints&&regionalModels.every(m=>pointsByModel[m])?
-  wnPoints.map((wn,i)=>aggregateLift([wn,...regionalModels.map(m=>pointsByModel[m][i])],true)):null
+ const medianPoints=wnPoints&&modelNames.every(m=>pointsByModel[m])?
+  wnPoints.map((wn,i)=>aggregateLift([wn,...modelNames.map(m=>pointsByModel[m][i])],true)):null
  const liftRows=(data,name)=>[['tol','Top of usable lift','ft MSL'],['strength','Thermal strength','Peak · m/s gross']].map(([k,label,unit])=>{
   const top=k==='tol'
   const cells=slots.map((_,i)=>{
@@ -331,14 +330,14 @@ function compareRows(){
   }).join('')
   return `<tr class="${top?'wn-top':'wn-strength'}"><th scope="row">${label}<small>${unit}</small></th>${cells}</tr>`
  }).join('')
- const wnRows=`<tr class="wn-header"><th colspan="${slots.length+1}"><span>WeatherNext 3</span></th></tr>`+liftRows(wnPoints,'WeatherNext 3')
+ const wnRows=`<tr class="wn-header"><th colspan="${slots.length+1}"><span>WeatherNext 3 · Up to 7 days</span></th></tr>`+liftRows(wnPoints,'WeatherNext 3')
  const ready=modelNames.every(n=>n in forecasts)
  const metrics=[['speed','Speed',unit],['direction','Direction',''],['gust','Gust', 'surface'],['townTemp',site.town.name,'temp °F'],['temp','Launch','temp °F']]
  const groups=modelView==='All models'?['Median',...modelNames]:[modelView]
  $('#matrix').innerHTML=groups.map(n=>{
   const isMedian=n==='Median'
-  const regionalModel=regionalModels.includes(n)
-  const thermalRow=regionalModel?liftRows(pointsByModel[n],n):(isMedian?liftRows(medianPoints,n):'')+wnRows
+  const thermalRow=liftRows(isMedian?medianPoints:pointsByModel[n],n)+
+   (isMedian||n==='ECMWF'||n==='GFS'?wnRows:'')
   const pending=isMedian?!ready:!(n in forecasts)
   const points=pending?[]:forecastDates.flatMap(d=>periods.map(h=>{
    const rows=(isMedian?modelNames:[n]).map(name=>atTime(forecasts[name],d,h))
@@ -366,7 +365,7 @@ function compareRows(){
 }
 function models(rev){
  forecasts={}
- regional={}
+ liftProfiles={}
  forecastDates=currentDates()
  const select=`<label class="group muted">Wind altitude <select id="altitude" class="pill">${labels.map((l,i)=>`<option value="${i}" ${altitude===i?'selected':''}>${l}</option>`).join('')}</select></label>`
  const options=['Median',...modelNames,'All models'].map(n=>`<button data-model="${n}" aria-pressed="${modelView===n}">${n}</button>`).join('')
@@ -375,11 +374,11 @@ function models(rev){
  <div class="scroll day-scroll" id="forecastDays" tabindex="0" role="region" aria-label="${comparisonDays}-day model forecast"><table id="matrix" style="--days:${forecastDates.length}" aria-label="Forecast by day and time"></table></div>${legend()}
  <div id="wnPublic" class="hint" role="status"></div>
  <div id="wnNotes" class="hint" hidden>
- Each regional model averages available points separately for each measurement. The lift median uses HRRR, RRFS and WeatherNext 3 once each where available. Weak counts as zero rise above the source. Weak means the estimated updraft never exceeds 1.2 m/s sink. Strength is peak rising air before sink.
+ Each model averages available points separately for each measurement. The lift median uses HRRR, RRFS, ECMWF, GFS and WeatherNext 3 once each where available. Weak counts as zero rise above the source. Weak means the estimated updraft never exceeds 1.2 m/s sink. Strength is peak rising air before sink.
  <details class="method"><summary>Lift calculation and attribution</summary>
- <p>HRRR and RRFS each follow rising air through the temperature and moisture profile. Each model mixes in surrounding air and carries momentum through thin stable layers. Dry lift stops at saturation or the first loss of usable climb. Coarse profiles can miss inversions.</p>
+ <p>HRRR, RRFS, ECMWF and GFS each follow rising air through the temperature and moisture profile. Each model mixes in surrounding air and carries momentum through thin stable layers. Dry lift stops at saturation or the first loss of usable climb. Each estimate uses the model’s own slope-adjusted sunlight. When boundary-layer height is unavailable, as with ECMWF, the calculation uses a 1,000 m depth for initial heating and omits enhanced mixing at the boundary. Coarse profiles can miss inversions. Treat longer-range estimates as experimental.</p>
  <p>Top of usable lift is where the modeled thermal core weakens to 1.2 m/s. We apply that threshold before rounding. WN3 uses the lower of neutral buoyancy and estimated condensation. We assume 25% of the previous hour’s incoming sunlight becomes sensible heat and use a simplified ${external('https://ntrs.nasa.gov/citations/20060004052','Allen updraft profile')}. These estimates are uncalibrated.</p>
- ${key==='sb'?'<p>Skyport and La Cumbre share the same model grid points. We use Skyport’s elevation for the front slopes. The model cannot resolve individual sunny slopes or the marine layer at launch.</p>':''}
+ ${key==='sb'?'<p>Each of the four Open-Meteo models averages available lift estimates from Skyport, EJ Bowl and La Cumbre. WeatherNext 3 uses Skyport. Nearby points can share a model grid cell. The model cannot resolve individual sunny slopes or the marine layer at launch.</p>':''}
  <p>Source · Google Cloud Storage · © 2024-6 Google LLC. Ridgecast uses Google’s experimental machine-learning forecasts under the ${external('https://storage.googleapis.com/weathernext-public/terms-of-use.pdf','WeatherNext licence terms')}. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</p>
  <p>Approximate IP location uses ${external('https://www.nro.net/','NRO')} statistics under CC BY 4.0.</p></details></div>
  <div id="missing"></div><div class="hint">A dash means no forecast at that time or level.
@@ -390,7 +389,7 @@ function models(rev){
  <p>Each median uses the available models for that time and measurement. Directions account for north wraparound. VRB indicates no common directional semicircle or missing direction.</p>
  <p>Unavailable profiles are excluded. Top of usable lift is rounded down to the nearest 100 ft. Local heating, moisture, wind and terrain can change actual lift.</p></details></div></section>
  <section class="panel">${titlebar('plane','Forecast tools')}<div class="tool-links">${external('https://getupdraft.app/overview','Updraft')}${external('https://www.windy.com/?'+site.loc.join(',')+',10','Windy')}${external('https://ai-weather-guy.com/','AI Weather Guy')}</div></section>`
- for(const model of regionalModels)loadRegional(model,rev)
+ for(const model of modelNames)loadLiftProfiles(model,rev)
  loadSoaring(rev)
  compareRows()
  bindSlider('forecastDays')
