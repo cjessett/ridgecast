@@ -225,7 +225,6 @@ function metricValue(k,m){
  if(k==='direction'&&valid(m.speed))return m.speed<.5?'Calm':`<span class="center">${pointer(v)}${bearing(v)}</span>`
  if(!valid(v))return '—'
  if(k==='temp'||k==='townTemp')return num(v,'°')
- if(k==='top')return v===0||v===site.feet?'Stable':(Math.round(v/100)*100).toLocaleString('en-US')
  return speed(v)
 }
 function tint(k,m){
@@ -337,12 +336,11 @@ function compareRows(){
  }).join('')
  const wnRows=`<tr class="wn-header"><th colspan="${slots.length+1}"><span>WeatherNext 3</span></th></tr>`+liftRows(wnPoints,'WeatherNext 3')
  const ready=modelNames.every(n=>n in forecasts)
- const weatherMetrics=[['speed','Speed',unit],['direction','Direction',''],['gust','Gust', 'surface'],['townTemp',site.town.name,'temp °F'],['temp','Launch','temp °F'],['top','Thermal top','ft MSL']]
+ const metrics=[['speed','Speed',unit],['direction','Direction',''],['gust','Gust', 'surface'],['townTemp',site.town.name,'temp °F'],['temp','Launch','temp °F']]
  const groups=modelView==='All models'?['Median',...modelNames]:[modelView]
  $('#matrix').innerHTML=groups.map(n=>{
   const isMedian=n==='Median'
   const regionalModel=regionalModels.includes(n)
-  const metrics=isMedian||regionalModel?weatherMetrics.slice(0,-1):weatherMetrics
   const thermalRow=regionalModel?liftRows(pointsByModel[n],n):(isMedian?liftRows(medianPoints,n):'')+wnRows
   const pending=isMedian?!ready:!(n in forecasts)
   const points=pending?[]:forecastDates.flatMap(d=>periods.map(h=>{
@@ -391,14 +389,13 @@ function models(rev){
  ${key==='sb'?'<p>Skyport and La Cumbre share the same model grid points. We use Skyport’s elevation for the front slopes. The model cannot resolve individual sunny slopes or the marine layer at launch.</p>':''}
  <p>Source · Google Cloud Storage · © 2024-6 Google LLC. Ridgecast uses Google’s experimental machine-learning forecasts under the ${external('https://storage.googleapis.com/weathernext-public/terms-of-use.pdf','WeatherNext licence terms')}. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</p>
  <p>Approximate IP location uses ${external('https://www.nro.net/','NRO')} statistics under CC BY 4.0.</p></details></div>
- <div id="missing"></div><div class="hint">A dash means no forecast at that time or level. Stable means the model shows no dry lift from the forecast point.
+ <div id="missing"></div><div class="hint">A dash means no forecast at that time or level.
  <details class="method"><summary>Data sources and calculations</summary>
  <p>${external('https://open-meteo.com/en/docs','Open-Meteo')} provides the best-match forecast for Overview and Hourly. This view compares NOAA RRFS and HRRR over the continental US, ECMWF IFS 0.25° and global GFS. Each model has its own forecast window.</p>
  <p>WeatherNext 3 uses the latest complete 15-day cycle available at the scheduled update. Hourly surface data uses 0.1° ensemble means at the nearest grid points, without a launch elevation correction. The 0.25° upper-air forecast averages 64 members and interpolates six-hour profiles to local times. The WN3 estimates use that mean profile. The terrain and vertical resolution limit local accuracy. Check observations and official forecasts.</p>
  <p>Wind altitude controls speed and direction. Surface winds and gusts are at 10 m above ground. Gusts cover the preceding hour. Temperature is at 2 m above ground. Winds aloft use interpolated pressure-level wind vectors and heights.</p>
  <p>Each median uses the available models for that time and measurement. Directions account for north wraparound. VRB indicates no common directional semicircle or missing direction.</p>
- <p>The other models’ thermal tops use the hourly air temperature at ${site.peak} and a dry lapse rate of 9.8°C/km. The estimate ends where the rising air cools to the model’s ambient temperature or reaches its estimated condensation level, whichever comes first.</p>
- <p>Unavailable profiles are excluded. Thermal tops are rounded to 100 ft. Local heating, moisture, wind and terrain can change actual lift.</p></details></div></section>
+ <p>Unavailable profiles are excluded. Top of usable lift is rounded down to the nearest 100 ft. Local heating, moisture, wind and terrain can change actual lift.</p></details></div></section>
  <section class="panel">${titlebar('plane','Forecast tools')}<div class="tool-links">${external('https://getupdraft.app/overview','Updraft')}${external('https://www.windy.com/?'+site.loc.join(',')+',10','Windy')}${external('https://ai-weather-guy.com/','AI Weather Guy')}</div></section>`
  for(const model of regionalModels)loadRegional(model,rev)
  $('#liftMode').value=liftMode
