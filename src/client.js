@@ -137,7 +137,7 @@ function stamp(at){
 }
 function currentDates(){
  const now=new Date(dateKey()+'T12:00Z')
- return Array.from({length:7},(_,i)=>dateKey(new Date(+now+i*86400000)))
+ return Array.from({length:comparisonDays},(_,i)=>dateKey(new Date(+now+i*86400000)))
 }
 const dayButtons=dates=>`<div class="days">${dates.map((d,i)=>`<button class="${day===i?'active':''}" data-day="${i}" aria-pressed="${day===i}">${d===dateKey()?'Today':displayDate(d)}</button>`).join('')}</div>`
 const atTime=(r,d,h)=>r?.rows?.find(x=>x.time===d+'T'+String(h).padStart(2,'0')+':00')
@@ -352,7 +352,7 @@ function models(rev){
  const options=['Median',...modelNames,'All models'].map(n=>`<button data-model="${n}" aria-pressed="${modelView===n}">${n}</button>`).join('')
  $('#view').innerHTML=`<section class="panel">${titlebar('forecast','Model comparison',select)}
  <div class="model-tools"><div class="switch" role="group" aria-label="Forecast model">${options}</div>${arrows('forecastDays')}</div>
- <div class="scroll day-scroll" id="forecastDays" tabindex="0" role="region" aria-label="Seven-day model forecast"><table id="matrix" aria-label="Forecast by day and time"></table></div>${legend()}
+ <div class="scroll day-scroll" id="forecastDays" tabindex="0" role="region" aria-label="${comparisonDays}-day model forecast"><table id="matrix" style="--days:${forecastDates.length}" aria-label="Forecast by day and time"></table></div>${legend()}
  <div id="wnPublic" class="hint" role="status"></div>
  <div id="wnNotes" class="hint" hidden>
  Each regional model averages available points separately for each measurement. The lift median uses HRRR, RRFS and WeatherNext 3 once each where available. Weak counts as zero rise above the source. Weak means the estimated updraft never exceeds 1.2 m/s sink. Strength is peak rising air before sink.
@@ -364,7 +364,7 @@ function models(rev){
  <p>Approximate IP location uses ${external('https://www.nro.net/','NRO')} statistics under CC BY 4.0.</p></details></div>
  <div id="missing"></div><div class="hint">A dash means no forecast at that time or level.
  <details class="method"><summary>Data sources and calculations</summary>
- <p>${external('https://open-meteo.com/en/docs','Open-Meteo')} provides the best-match forecast for Overview and Hourly. This view compares NOAA RRFS and HRRR over the continental US, ECMWF IFS 0.25° and global GFS. Each model has its own forecast window.</p>
+ <p>${external('https://open-meteo.com/en/docs','Open-Meteo')} provides the best-match forecast for Overview and Hourly. This view compares NOAA RRFS and HRRR over the continental US, ECMWF IFS 0.25° and global GFS. ECMWF and GFS cover up to 15 days. WeatherNext 3 lift estimates cover up to seven days. HRRR and RRFS have shorter forecast windows.</p>
  <p>WeatherNext 3 uses the latest complete 15-day cycle available at the scheduled update. Hourly surface data uses 0.1° ensemble means at the nearest grid points, without a launch elevation correction. The 0.25° upper-air forecast averages 64 members and interpolates six-hour profiles to local times. The WN3 estimates use that mean profile. The terrain and vertical resolution limit local accuracy. Check observations and official forecasts.</p>
  <p>Wind altitude controls speed and direction. Surface winds and gusts are at 10 m above ground. Gusts cover the preceding hour. Temperature is at 2 m above ground. Winds aloft use interpolated pressure-level wind vectors and heights.</p>
  <p>Each median uses the available models for that time and measurement. Directions account for north wraparound. VRB indicates no common directional semicircle or missing direction.</p>

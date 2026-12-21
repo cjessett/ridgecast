@@ -117,3 +117,11 @@ test('HRRR depth uses AGL feet, preserves zero and leaves missing levels blank',
  const base={elevation:1200,hourly:{time:['a','b','c','d'],boundary_layer_height:[609.6,0,null,-9999]}}
  assert.deepEqual(normalize(base,SITES.sb).rows.map(r=>r.blDepth),[2000,0,null,null])
 })
+
+test('global comparison models request 15 days including fallback requests',()=>{
+ for(const [model,days] of Object.entries({ECMWF:15,GFS:15,HRRR:3,RRFS:5,blend:7})){
+  for(const args of [[],[false,false],[true]]){
+   assert.equal(new URL(weatherURL(SITES.sb,model,...args)).searchParams.get('forecast_days'),String(days))
+  }
+ }
+})

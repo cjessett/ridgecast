@@ -263,7 +263,7 @@ time [data-age]{white-space:nowrap}
 .day-scroll{container-type:inline-size;scroll-snap-type:x proximity;scroll-padding-left:var(--label)}
 #weekDays{--label:117px}
 #forecastDays{--label:166px}
-.day-scroll table{table-layout:fixed;width:calc(var(--label) + 7 * var(--day))}
+.day-scroll table{table-layout:fixed;width:calc(var(--label) + var(--days,7) * var(--day))}
 .day-scroll tr>*:first-child{width:var(--label);min-width:0;max-width:none;padding-left:14px}
 .day-scroll tr:first-child>th:not(:first-child){scroll-snap-align:start}
 .week{--day:calc((100cqw - var(--label))/3)}

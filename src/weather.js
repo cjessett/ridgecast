@@ -5,6 +5,7 @@ export const SITES={
  ojai:{town:ojaiTown,name:'Ojai',peak:'Nuthouse',feet:1719,loc:[34.486,-119.291],levels:[3000,5000]},
  pine:{town:{name:'LZ · 4,000 ft',loc:[34.561,-119.167],meters:1219.2},name:'Pine Mountain',peak:'South launch',feet:7000,loc:[34.636,-119.306],low:[34.561,-119.167],valley:'Piedra Blanca',levels:[5000,6500,8000]}
 }
+export const comparisonDays=15
 export const MODELS={blend:'best_match',RRFS:'ncep_rrfs_conus',HRRR:'ncep_hrrr_conus',ECMWF:'ecmwf_ifs025',GFS:'ncep_gfs_global'}
 const zone='America/Los_Angeles'
 export const dateKey=(d=new Date())=>d.toLocaleDateString('sv-SE',{timeZone:zone})
@@ -58,7 +59,7 @@ export function weatherURL(site,model,basic=false,thermal=true){
  const aloft=levels.flatMap(p=>['wind_speed','wind_direction','geopotential_height'].map(k=>k+'_'+p+'hPa'))
  const sounding=thermal&&model!=='blend'&&!basic?['dew_point_2m',...profileLevels.flatMap(p=>['temperature_'+p+'hPa',...(!levels.includes(p)?['geopotential_height_'+p+'hPa']:[])])]:[]
  const hourly=[...(model==='HRRR'&&thermal&&!basic?['boundary_layer_height']:[]),'temperature_2m','wind_gusts_10m',...sounding,'wind_speed_10m','wind_direction_10m',...(model==='blend'?extra:[]),...(!basic?aloft:[])]
- const q=new URLSearchParams({latitude:points.map(p=>p[0]).join(','),longitude:points.map(p=>p[1]).join(','),elevation:points.map((p,i)=>p===site.town.loc?site.town.meters:i?(site.feet>6000?936:100):Math.round(site.feet*.3048)).join(','),timezone:zone,temperature_unit:'fahrenheit',wind_speed_unit:'mph',forecast_days:({RRFS:5,HRRR:3})[model]||7,models:MODELS[model],hourly:hourly.join(',')})
+ const q=new URLSearchParams({latitude:points.map(p=>p[0]).join(','),longitude:points.map(p=>p[1]).join(','),elevation:points.map((p,i)=>p===site.town.loc?site.town.meters:i?(site.feet>6000?936:100):Math.round(site.feet*.3048)).join(','),timezone:zone,temperature_unit:'fahrenheit',wind_speed_unit:'mph',forecast_days:({RRFS:5,HRRR:3,ECMWF:comparisonDays,GFS:comparisonDays})[model]||7,models:MODELS[model],hourly:hourly.join(',')})
  if(model==='blend')q.set('daily','temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,sunrise,sunset')
  return 'https://api.open-meteo.com/v1/forecast?'+q
 }
