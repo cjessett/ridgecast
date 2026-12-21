@@ -77,3 +77,5 @@ python scripts/weathernext.py
 ```
 
 Only add `--billing-project PROJECT_ID` to opt into paid reads. For offline verification run `python -m unittest discover -s test -p test_weathernext.py`. When editing the exporter, keep the notebook definition cell in sync with the Python source above its CLI entry point.
+
+For automatic updates using a private bucket, see [scheduled WeatherNext setup](automation/README.md).

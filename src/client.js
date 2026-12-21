@@ -251,19 +251,105 @@ function readWeatherNext(){
   forgetWeatherNext()
  }
 }
-async function importWeatherNext(input){
+// Optional private GCS sync. Keep OAuth grants only in this page's memory.
+const wnSync=(()=>{
+ const settingsKey='ridgecast:wn3:cloud'
+ let config={},grant=null,loading=false,epoch=0,status='',script
+ try{config=JSON.parse(localStorage.getItem(settingsKey))||{}}catch{}
+ const controls=()=>`<details id="wnCloud"><summary>Private Google Cloud sync</summary>
+ <p>After <a class="source" target="_blank" rel="noopener" href="https://github.com/cjessett/ridgecast/tree/main/automation">setting up the scheduled job ↗</a>, sign in to read your private forecast. Google grants read access to all Cloud Storage data this account can access. Ridgecast requests only the forecast file. Use a dedicated account for narrower access.</p>
+ <label>Project ID <input id="wnProject" autocomplete="off"></label>
+ <label>Web client ID <input id="wnClient" placeholder="…apps.googleusercontent.com" autocomplete="off"></label>
+ <button class="pill" id="wnConnect">Sign in with Google</button>
+ <button class="pill" id="wnDisconnect">Disconnect</button>
+ <p>Only enter public IDs. Never paste a secret or key. Sign in again when access expires.</p></details>
+ <div id="wnStatus" role="status"></div>`
+ function show(msg=status){
+  status=msg
+  if($('#wnStatus'))$('#wnStatus').textContent=status
+ }
+ function mount(){
+  $('#wnProject').value=config.project||''
+  $('#wnClient').value=config.client||''
+  $('#wnDisconnect').hidden=!config.project&&!grant
+  show()
+  $('#wnCloud').ontoggle=()=>{
+   if(!$('#wnCloud')?.open||script||window.google?.accounts?.oauth2)return
+   script=document.createElement('script')
+   script.src='https://accounts.google.com/gsi/client'
+   script.onerror=()=>{script=null;show('Cannot load Google sign-in. Check content blocking.')}
+   document.head.append(script)
+  }
+ }
+ function stop(){
+  epoch++
+  grant=null
+  loading=false
+  config={}
+  try{localStorage.removeItem(settingsKey)}catch{}
+  show('')
+ }
+ async function sync(){
+  if(loading||!grant||tab!=='forecast')return
+  if(Date.now()>=grant.until){
+   grant=null
+   show('Google session expired. Sign in again to sync.')
+   return
+  }
+  const id=epoch
+  loading=true
+  show('Checking the private forecast…')
+  try{
+   const url='https://storage.googleapis.com/storage/v1/b/'+config.project+'-ridgecast-wn3/o/ridgecast-wn3.json?alt=media'
+   const res=await fetch(url,{headers:{Authorization:'Bearer '+grant.token},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)})
+   if(!res.ok)throw Error()
+   const file=await res.blob()
+   if(id!==epoch||tab!=='forecast')return
+   await importWeatherNext({files:[file]},id)
+   if(id===epoch)show(wnNotice?'Check the private forecast file.':'Synced with Google Cloud · '+localTime())
+  }catch{
+   if(id===epoch)show('Could not sync. Check the project ID, sign-in and private bucket permissions.')
+  }finally{if(id===epoch)loading=false}
+ }
+ function connect(){
+  const project=$('#wnProject').value.trim(),client=$('#wnClient').value.trim()
+  if(!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)||!/^\d+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(client))
+   return show('Enter your project ID and Google OAuth web client ID.')
+  if(!window.google?.accounts?.oauth2)return show('Wait for Google sign-in to load and try again.')
+  const id=++epoch
+  loading=false
+  grant=null
+  window.google.accounts.oauth2.initTokenClient({
+   client_id:client,scope:'https://www.googleapis.com/auth/devstorage.read_only',include_granted_scopes:false,
+   error_callback:()=>show('Google sign-in did not complete.'),
+   callback:r=>{
+    if(id!==epoch)return
+    if(!r.access_token)return show('Google access was not granted.')
+    config={project,client}
+    try{localStorage.setItem(settingsKey,JSON.stringify(config))}catch{}
+    grant={token:r.access_token,until:Date.now()+(Number(r.expires_in)-30)*1000}
+    if($('#wnDisconnect'))$('#wnDisconnect').hidden=false
+    sync()
+   }
+  }).requestAccessToken({prompt:''})
+ }
+ return {controls,mount,connect,stop,sync,current:id=>id===epoch}
+})()
+async function importWeatherNext(input,syncId){
  const file=input.files[0],rev=revision
  if(!file)return
  input.value=''
  try{
   if(file.size>500000)throw Error('Choose the small ridgecast-wn3.json file.')
   const data=JSON.parse(await file.text())
-  if(revision!==rev)return
+  if(revision!==rev||syncId!==undefined&&!wnSync.current(syncId))return
   for(const id of Object.keys(SITES))weatherNext(data,id)
+  if(syncId===undefined)wnSync.stop()
   wnData=data
   wnNotice=''
   forecasts[wnModel]=weatherNext(data,key)
   try{sessionStorage.setItem(wnStorage,JSON.stringify(data))}catch{}
+  if(syncId===undefined)wnSync.mount()
   if(data.mode==='surface'&&modelView===wnModel){
    altitude=0
    $('#altitude').value='0'
@@ -275,6 +361,7 @@ async function importWeatherNext(input){
 }
 function updateWeatherNextPanel(){
  const panel=$('#wnPanel'),wn=forecasts[wnModel]
+ $('#wnCloudPanel').hidden=modelView!==wnModel
  panel.hidden=modelView!==wnModel&&!wn
  if(panel.hidden)return
  const solo=modelView===wnModel
@@ -285,8 +372,8 @@ function updateWeatherNextPanel(){
   (wn?'<button id="wnRemove" class="pill">Remove</button>':'')+'</div>'
  const title=wn?'WeatherNext 3 · '+(surface?'Surface':'Surface & profiles')+' · Run '+dated(wn.init):'WeatherNext 3 · Private forecast'
  panel.innerHTML='<div class="wn-actions"><strong>'+title+'</strong>'+controls+'</div>'+
-  (!wn?'<p>Open Colab, run all cells with your approved Google account, then load <b>ridgecast-wn3.json</b> here. Use the forecast file only. Never select a credential file.</p><p>Surface data is the default. Winds aloft and thermal estimates require the optional billed ensemble download.</p>':
-   '<p>Included in the median where available. This file stays in this tab. Load a new run to update it.</p>')+
+  (!wn?'<p>Use private sync below or open Colab, run all cells with your approved Google account, then load <b>ridgecast-wn3.json</b> here. Use the forecast file only. Never select a credential file.</p><p>Surface data is the default. Winds aloft and thermal estimates require the optional billed ensemble download.</p>':
+   '<p>Included in the median where available. This forecast stays in this tab. Use private sync or replace the file for a newer run.</p>')+
   (surface&&altitude?'<p>Winds aloft are unavailable in this file. <button class="source" id="wnSurface">Show surface winds</button></p>':'')+
   (solo?'<p>Experimental guidance from Google Cloud Storage. No gust field. '+external('https://storage.googleapis.com/weathernext-public/terms-of-use.pdf','WeatherNext terms ↗')+'</p>':'')+
   '<div role="alert" id="wnError">'+esc(wnNotice)+'</div>'
@@ -344,6 +431,7 @@ function models(rev){
  <div class="model-tools"><div class="switch" role="group" aria-label="Forecast model">${options}</div>${arrows('forecastDays')}</div>
  <input type="file" id="wnFile" hidden accept=".json,application/json">
  <div id="wnPanel" class="hint" hidden></div>
+ <div id="wnCloudPanel" class="hint" hidden>${wnSync.controls()}</div>
  <div class="scroll day-scroll" id="forecastDays" tabindex="0" role="region" aria-label="Seven-day model forecast"><table id="matrix" aria-label="Forecast by day and time"></table></div>${legend()}
  <div id="missing"></div><div class="hint">A dash means no forecast at that time or level. Stable means the model shows no dry lift from the forecast point.
  <details class="method"><summary>Data sources and calculations</summary>
@@ -354,7 +442,9 @@ function models(rev){
  <p>Thermal tops use the hourly air temperature at ${site.peak} and a dry lapse rate of 9.8°C/km. The estimate ends where the rising air cools to the model’s ambient temperature or reaches its estimated condensation level, whichever comes first.</p>
  <p>Stable profiles count as zero rise from ${ft(site.feet)} for the median. Unavailable profiles are excluded. Thermal tops are rounded to 100 ft. Local heating, moisture, wind and terrain can change actual lift.</p></details></div></section>
  <section class="panel">${titlebar('plane','Forecast tools')}<div class="tool-links">${external('https://getupdraft.app/overview','Updraft')}${external('https://www.windy.com/?'+site.loc.join(',')+',10','Windy')}${external('https://ai-weather-guy.com/','AI Weather Guy')}</div></section>`
+ wnSync.mount()
  compareRows()
+ wnSync.sync()
  bindSlider('forecastDays')
  for(const n of modelNames)load('weather',n).catch(()=>null).then(data=>{
   if(revision!==rev)return
@@ -834,7 +924,8 @@ document.addEventListener('click',e=>{
  if(b.dataset.step)slide(b)
  if(b.dataset.hours){allHours=b.dataset.hours==='all';render()}
  if(b.id==='wnImport')$('#wnFile').click()
- if(b.id==='wnRemove'){forgetWeatherNext();wnNotice='';compareRows()}
+ if(b.id==='wnConnect')wnSync.connect()
+ if(b.id==='wnRemove'||b.id==='wnDisconnect'){wnSync.stop();forgetWeatherNext();wnNotice='';wnSync.mount();compareRows()}
  if(b.id==='wnSurface'){altitude=0;$('#altitude').value='0';compareRows()}
  if(b.dataset.model){
   modelView=b.dataset.model

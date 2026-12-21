@@ -1,0 +1,63 @@
+"""Publish a single private point extract. No HTTP server or credentials on disk."""
+import json
+import os
+from datetime import datetime, timezone
+
+import weathernext as wn
+
+OBJECT = "ridgecast-wn3.json"
+
+
+def refresh(session, provider, bucket, project, now):
+    path = f"https://storage.googleapis.com/storage/v1/b/{bucket}/o"
+    response = session.get(f"{path}/{OBJECT}", timeout=20)
+    if response.status_code == 404:
+        generation, previous = "0", {}
+    else:
+        response.raise_for_status()
+        obj = response.json()
+        generation, previous = obj["generation"], obj.get("metadata", {})
+    mode = "profiles" if project else "surface"
+    surface = wn.open_group(provider)
+    ready = wn.runs(surface, now)
+    if not ready:
+        raise ValueError("No recent surface cycle")
+    # Avoid even opening the billed store when the newest possible run is cached.
+    def cached(cycles):
+        stamp = str(max(cycles)) + "Z"
+        return previous.get("mode") == mode and previous.get("init", "") >= stamp
+    if cached(ready):
+        return "Already current"
+    air = None
+    if project:
+        air = wn.open_group(provider, project)
+        ready &= wn.runs(air, now)
+        if not ready:
+            raise ValueError("No common recent cycle")
+        if cached(ready):
+            return "Waiting for a newer common cycle"
+    data = wn.extract(surface, air, now)
+    if data["init"] < previous.get("init", ""):
+        raise ValueError("Refusing to replace a newer cycle")
+    # Single generation-conditional upload keeps the prior file on failure.
+    meta = dict(name=OBJECT, contentType="application/json", cacheControl="private,no-store",
+                metadata=dict(init=data["init"], mode=mode))
+    boundary = "ridgecast-wn3-multipart"
+    body = "".join(f"--{boundary}\r\nContent-Type: application/json\r\n\r\n"
+                   + json.dumps(part, separators=(",", ":"), allow_nan=False) + "\r\n"
+                   for part in (meta, data)) + f"--{boundary}--\r\n"
+    url = path.replace("/storage/v1/", "/upload/storage/v1/")
+    result = session.post(url, params=dict(uploadType="multipart", ifGenerationMatch=generation),
+                          headers={"Content-Type": f"multipart/related; boundary={boundary}"},
+                          data=body.encode(), timeout=30)
+    result.raise_for_status()
+    return f"Saved {mode} run {data['init']}"
+
+
+if __name__ == "__main__":
+    import google.auth
+    from google.auth.transport.requests import AuthorizedSession
+    from obstore.auth.google import GoogleCredentialProvider
+    creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+    print(refresh(AuthorizedSession(creds), GoogleCredentialProvider(credentials=creds),
+                  os.environ["OUTPUT_BUCKET"], os.environ.get("PROFILE_PROJECT"), datetime.now(timezone.utc)))

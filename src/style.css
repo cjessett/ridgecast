@@ -461,3 +461,9 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
  .model-tools .switch button{padding-inline:1px;font-size:.77rem}
  #matrix .date-strip th:first-child{white-space:normal;font-size:.8rem}
 }
+#wnCloudPanel{padding-top:10px;background:#0e202c}
+#wnCloud summary{color:var(--accent);cursor:pointer}
+#wnCloud label{display:block;margin:10px 0}
+#wnCloud input{display:block;width:min(100%,440px);background:#0b1623;border:1px solid var(--line);border-radius:6px;color:white;padding:8px}
+#wnCloud .pill{padding:7px 12px}
+#wnCloudPanel[hidden],#wnDisconnect[hidden]{display:none}

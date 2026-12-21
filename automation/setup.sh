@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Run from Google Cloud Shell in a dedicated, billing-enabled Google Cloud project.
+set -euo pipefail
+cd "$(dirname "$0")"
+project=$(gcloud config get-value project 2>/dev/null)
+[[ "$project" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo 'Select your project in Cloud Shell first.'; exit 1; }
+region=us-east1
+name=ridgecast-wn3
+worker="$name@$project.iam.gserviceaccount.com"
+scheduler="ridgecast-timer@$project.iam.gserviceaccount.com"
+bucket="$project-ridgecast-wn3"
+job=(--project="$project" --region="$region")
+timer=(--project="$project" --location="$region")
+echo "Using $project in $region"
+case "${1:-}" in
+ prepare)
+  gcloud services enable iam.googleapis.com run.googleapis.com artifactregistry.googleapis.com cloudscheduler.googleapis.com storage.googleapis.com serviceusage.googleapis.com --project="$project"
+  for id in "$name" ridgecast-timer; do
+    gcloud iam service-accounts describe "$id@$project.iam.gserviceaccount.com" --project="$project" >/dev/null 2>&1 ||
+      gcloud iam service-accounts create "$id" --project="$project"
+  done
+  echo "Request WeatherNext access for $worker"
+  echo 'https://docs.google.com/forms/d/e/1FAIpQLSeCf1JY8G78UDWzbm0ly9kJxfSjUIJT5WyMR_HiNqCm-IHIBg/viewform'
+  echo 'No forecast job started. After approval, run setup.sh surface or setup.sh profiles.'
+  ;;
+ surface|profiles)
+  gcloud iam service-accounts describe "$worker" --project="$project" >/dev/null
+  number=$(gcloud projects describe "$project" --format='value(projectNumber)')
+  if ! gcloud storage buckets describe "gs://$bucket" >/dev/null 2>&1; then
+    gcloud storage buckets create "gs://$bucket" --project="$project" --location="$region" --uniform-bucket-level-access --public-access-prevention --soft-delete-duration=0
+  fi
+  gcloud storage buckets describe "gs://$bucket" --raw --format=json | python3 -c '
+import json,sys
+b=json.load(sys.stdin)
+assert str(b["projectNumber"])==sys.argv[1] and b["location"].lower()=="us-east1"
+assert b["iamConfiguration"]["publicAccessPrevention"]=="enforced"
+assert b["iamConfiguration"]["uniformBucketLevelAccess"]["enabled"]
+' "$number"
+  gcloud storage buckets add-iam-policy-binding "gs://$bucket" --member="serviceAccount:$worker" --role=roles/storage.objectUser >/dev/null
+  env="OUTPUT_BUCKET=$bucket"
+  if [[ "$1" == profiles ]]; then
+    echo 'Enabling Requester Pays for pressure profiles. Free allowances are shared and overages are possible.'
+    gcloud projects add-iam-policy-binding "$project" --member="serviceAccount:$worker" --role=roles/serviceusage.serviceUsageConsumer --condition=None >/dev/null
+    env+=",PROFILE_PROJECT=$project"
+  fi
+  repo="$region-docker.pkg.dev/$project/$name"
+  gcloud artifacts repositories describe "$name" "${timer[@]}" >/dev/null 2>&1 ||
+    gcloud artifacts repositories create "$name" "${timer[@]}" --repository-format=docker
+  # Build locally in Cloud Shell. No Cloud Build source bucket, keys or project files.
+  dir=$(mktemp -d)
+  trap 'rm -rf "$dir"' EXIT
+  cp Dockerfile job.py ../scripts/weathernext.py "$dir/"
+  image="$repo/exporter:$(cat "$dir"/* | sha256sum | cut -c1-16)"
+  if ! gcloud artifacts docker images describe "$image" >/dev/null 2>&1; then
+    gcloud auth configure-docker "$region-docker.pkg.dev" --quiet
+    docker build -t "$image" "$dir"
+    docker push "$image"
+  fi
+  gcloud run jobs deploy "$name" "${job[@]}" --image="$image" --service-account="$worker" --set-env-vars="$env" --cpu=1 --memory=2Gi --tasks=1 --parallelism=1 --task-timeout=600s --max-retries=0 --quiet
+  gcloud run jobs execute "$name" "${job[@]}" --wait
+  gcloud run jobs add-iam-policy-binding "$name" "${job[@]}" --member="serviceAccount:$scheduler" --role=roles/run.invoker >/dev/null
+  verb=create
+  if gcloud scheduler jobs describe "$name" "${timer[@]}" >/dev/null 2>&1; then verb=update; fi
+  gcloud scheduler jobs "$verb" http "$name" "${timer[@]}" --schedule='20 2,8,14,20 * * *' --time-zone=Etc/UTC --http-method=POST --uri="https://run.googleapis.com/v2/projects/$project/locations/$region/jobs/$name:run" --oauth-service-account-email="$scheduler" --max-retry-attempts=0
+  echo "Private forecast ready in $bucket. Connect project $project from the Forecast tab."
+  ;;
+ pause|resume) gcloud scheduler jobs "$1" "$name" "${timer[@]}" ;;
+ *) echo 'Choose prepare, surface, profiles, pause or resume.'; exit 2 ;;
+esac

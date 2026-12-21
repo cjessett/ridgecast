@@ -1,0 +1,48 @@
+# Scheduled WeatherNext 3
+
+One private Google Cloud Run job updates a single forecast for all three sites. GitHub Pages never receives the export. Use this only for your approved private use under [Google’s terms](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf).
+
+## 1. Create the automation identity
+
+Create a [dedicated Google Cloud project](https://console.cloud.google.com/projectcreate), enable billing and select that project in [Cloud Shell](https://shell.cloud.google.com/). Use an account permitted to administer this project. Check the selected project before running the script.
+
+```sh
+git clone --depth 1 https://github.com/cjessett/ridgecast.git
+cd ridgecast
+gcloud config get-value project
+bash automation/setup.sh prepare
+```
+
+This enables the required APIs and creates a worker and a scheduler identity without keys. It does not start a job. Submit the printed worker email to the [WeatherNext access form](https://docs.google.com/forms/d/e/1FAIpQLSeCf1JY8G78UDWzbm0ly9kJxfSjUIJT5WyMR_HiNqCm-IHIBg/viewform). Approval for your personal login does not cover this account.
+
+## 2. Start after approval
+
+In the same project and repository directory run **one** command. The first uses only surface statistics.
+
+```sh
+bash automation/setup.sh surface
+```
+
+To opt into Requester Pays ensemble reads for winds aloft and thermal estimates instead, run the following command. This may incur charges.
+
+```sh
+bash automation/setup.sh profiles
+```
+
+The script builds the container with Docker in Cloud Shell and uploads it to a dedicated Artifact Registry repository. It grants access to one private output bucket and gives the scheduler permission to invoke the job. Profiles also require the worker's Service Usage Consumer role. Run history appears under [Cloud Run jobs](https://console.cloud.google.com/run/jobs). Check that the first execution succeeded. The script creates the schedule only after this check. If changing mode on an existing deployment, pause its schedule first and resume it after testing.
+
+## 3. Connect the browser
+
+In [Google Auth Platform](https://console.cloud.google.com/auth/clients), configure your consent screen, add your account as a test user if using external testing, and enable the Cloud Storage read-only scope `https://www.googleapis.com/auth/devstorage.read_only`. Create a **Web application** client with the authorized JavaScript origin `https://cjessett.github.io`. Only the client ID is needed. Keep client secrets out of the browser and repository.
+
+Open [Forecast](https://cjessett.github.io/ridgecast/#forecast), choose WeatherNext 3 and expand Private Google Cloud sync. Enter the project ID and web client ID. Sign in with an account that can read the output bucket. The read-only scope covers all Cloud Storage data accessible to the signed-in account. To minimize access, use a separate viewer account with only Storage Object Viewer on this bucket. Use the file import option if you prefer not to grant this scope.
+
+During a signed-in session the Forecast tab checks the small private file on load and refresh, including the existing 20-minute refresh while visible. The browser saves public IDs locally and the forecast in session storage. Access tokens live only in memory. Sign in again after a page reload or token expiry. Disconnect clears the local settings and forecast. To revoke consent use [Google Account connections](https://myaccount.google.com/connections). Cloud scheduling continues independently.
+
+## Usage and shutdown
+
+- One scheduler entry requests runs at 02:20, 08:20, 14:20 and 20:20 UTC. The job skips duplicate cycles, publishes with a generation check and retains the previous file on failure. The app rejects forecasts 24 hours after model initialization.
+- Four scheduled tasks daily, one CPU, 2 GiB, 600-second timeout and zero configured retries total at most 74,400 task CPU-seconds and 148,800 task GiB-seconds over 31 days at the timeout, excluding startup, manual executions and duplicate deliveries. Compute and the output bucket are in us-east1 alongside the ensemble data. No always-on server is required.
+- Free allowances are shared per billing account. Small charges for Cloud Storage requests, Artifact Registry, logging or transfer remain possible. Set [billing alerts](https://console.cloud.google.com/billing/budgets) and check actual SKUs after the first run. Alerts do not cap spending. Remove unused container versions when updating. No billing account or budget is changed by the script.
+- Run `bash automation/setup.sh pause` to stop scheduling or `bash automation/setup.sh resume` to restart. Pausing leaves stored data and images intact. To retire this setup, delete its scheduler entry, job, output bucket, container repository, OAuth client and two service accounts in the dedicated project. No project deletion is needed.
+- Code updates to the Pages UI deploy through GitHub. To deploy changed worker code, pull main in Cloud Shell and repeat step 2. Existing deployments reuse the image when its build inputs are unchanged.
