@@ -103,3 +103,21 @@ RIDGECAST_CLOUD_BUILD=1 bash automation/setup.sh personal-profiles
 ```
 
 This enables Cloud Build when the image is missing. It stages only the Dockerfile and two Python source files. Google builds and pushes the image in us-east1. Build time, staging storage and logs can incur costs. The Cloud Build identity needs permission to write to the Artifact Registry repository. An upload failure happens before the forecast job executes. No new sign-in is needed for a transport failure.
+
+## Public soaring estimates
+
+After a successful personal-profiles run, deploy the separate public service once from the Mac with Colima running.
+
+```sh
+cd ~/ridgecast
+git pull --ff-only
+bash automation/soaring/deploy.sh
+```
+
+The deployment targets project wn3-forecast-518402 and checks the response from the fixed Cloud Run service URL. The reader identity has conditional read access to the existing snapshot object only. It receives no WeatherNext credential. The deployment leaves the scheduled job and private bucket access prevention in place. The service can scale to zero and caches only estimates for five minutes per instance. Browser requests never initiate a model download. Compute, storage, logs and traffic may still incur charges.
+
+At each launch the service estimates the lifting condensation level from 2 m temperature and dew point using 125 m per °C of spread. This is a potential convective cloud base, not a measured ceiling or a prediction that clouds form. The thermal estimate follows Ridgecast’s dry parcel calculation capped at condensation. It returns only the run time, forecast times and these estimates rounded to 100 ft MSL. Stable means zero modeled rise. Missing results remain blank dashes. Only the top contributes to the public top median. Runs expire 24 hours after initialization. Do not use these experimental estimates for flight decisions.
+
+Review the [WeatherNext terms](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf) before deployment. This design assumes non-retrievable derived estimates qualify for publication. Google has not confirmed this individual use. A local IP database filters the Cloud Run forwarding chain and rejects unresolved locations, restricted countries and, conservatively, all of Ukraine and Russia because it cannot resolve disputed regions. IP location is approximate. Keep the database updated by updating the pinned package in automation/soaring and redeploying. Use direct Cloud Run ingress with its platform-provided forwarding header. Do not put a proxy in front that discards the original client address.
+
+To disable the public service without stopping private updates, run `gcloud run services update ridgecast-soaring --project=wn3-forecast-518402 --region=us-east1 --invoker-iam-check`.

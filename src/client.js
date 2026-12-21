@@ -225,13 +225,15 @@ function metricValue(k,m){
  if(k==='direction'&&valid(m.speed))return m.speed<.5?'Calm':`<span class="center">${pointer(v)}${bearing(v)}</span>`
  if(!valid(v))return '—'
  if(k==='temp'||k==='townTemp')return num(v,'°')
- if(k==='top')return v<=site.feet?'Stable':(Math.round(v/100)*100).toLocaleString('en-US')
+ if(k==='cloudBase')return (Math.round(v/100)*100).toLocaleString('en-US')
+ if(k==='top')return v===0||v===site.feet?'Stable':(Math.round(v/100)*100).toLocaleString('en-US')
  return speed(v)
 }
 function tint(k,m){
  const v=k==='direction'?m.speed:m[k]
  if(!valid(v))return ''
- if(k==='top')return v<=site.feet?'':v<site.feet+2000?'low-lift':'high-lift'
+ if(k==='cloudBase')return (Math.round(v/100)*100).toLocaleString('en-US')
+ if(k==='top')return v===0||v===site.feet?'':v<site.feet+2000?'low-lift':'high-lift'
  if(k==='temp'||k==='townTemp')return v<50?'cool':v<70?'mild':'warm'
  return v<5?'light':v<12?'breeze':v<20?'brisk':'fast'
 }
@@ -359,9 +361,40 @@ async function importWeatherNext(input,syncId){
   if(revision===rev)$('#wnError').textContent=wnNotice=e instanceof SyntaxError?'Invalid JSON. Choose ridgecast-wn3.json.':e.message
  }
 }
+let soaring=null,soaringStatus=''
+async function loadSoaring(rev){
+ soaring=null
+ soaringStatus='Loading WeatherNext 3 estimates…'
+ try{
+  const response=await fetch('https://ridgecast-soaring-674737654808.us-east1.run.app/forecast.json',
+   {credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)})
+  if(rev!==revision)return
+  if(response.status===403){soaringStatus='WeatherNext 3 estimates are unavailable in this region.';return}
+  if(!response.ok)throw Error()
+  const data=await response.json()
+  if(rev!==revision)return
+  const ageMs=Date.now()-data.init,rows=data.sites?.[key]
+  if(!valid(data.init)||ageMs<0||ageMs>=86400000||!Array.isArray(rows)||!rows.length||rows.length>21)throw Error()
+  soaring={init:data.init,rows:rows.map(({time,top,cloudBase})=>({time,top,cloudBase,winds:[]}))}
+  soaringStatus=''
+ }catch{
+  if(revision===rev)soaringStatus='WeatherNext 3 estimates are unavailable. Try refreshing later.'
+ }finally{
+  if(revision===rev)compareRows()
+ }
+}
 function updateWeatherNextPanel(){
  const panel=$('#wnPanel'),wn=forecasts[wnModel]
+ const visibility=modelView===wnModel||modelView==='All models'
+ const shown=wn||soaring
  $('#wnCloudPanel').hidden=modelView!==wnModel
+ $('#wnPublic').hidden=!visibility
+ $('#wnPublic').innerHTML=shown?'<strong>WeatherNext 3 · '+(wn?'Private forecast':'Soaring estimates')+'</strong> · Run '+dated(shown.init):esc(soaringStatus)
+ $('#wnNotes').hidden=!(shown&&(visibility||modelView==='Median'))
+ const onlyHeights=modelView===wnModel&&!wn
+ $('#altitude').closest('label').hidden=onlyHeights
+ $('#forecastDays').nextElementSibling.hidden=onlyHeights
+ document.querySelector('[aria-controls="forecastDays"]').parentElement.hidden=onlyHeights&&!shown
  panel.hidden=modelView!==wnModel&&!wn
  if(panel.hidden)return
  const solo=modelView===wnModel
@@ -372,33 +405,44 @@ function updateWeatherNextPanel(){
   (wn?'<button id="wnRemove" class="pill">Remove</button>':'')+'</div>'
  const title=wn?'WeatherNext 3 · '+(surface?'Surface':'Surface & profiles')+' · Run '+dated(wn.init):'WeatherNext 3 · Private forecast'
  panel.innerHTML='<div class="wn-actions"><strong>'+title+'</strong>'+controls+'</div>'+
-  (!wn?'<p>Use private sync below or open Colab, run all cells with your approved Google account, then load <b>ridgecast-wn3.json</b> here. Use the forecast file only. Never select a credential file.</p><p>Surface data is the default. Winds aloft and thermal estimates require the optional billed ensemble download.</p>':
+  (!wn?'<p>For private readings, open Colab, run all cells with your approved Google account, then load <b>ridgecast-wn3.json</b> here. Use the forecast file only. Never select a credential file.</p><p>Surface data is the default. Winds aloft and thermal estimates require the optional billed ensemble download.</p>':
    '<p>Included in the median where available. This forecast stays in this tab. Use private sync or replace the file for a newer run.</p>')+
   (surface&&altitude?'<p>Winds aloft are unavailable in this file. <button class="source" id="wnSurface">Show surface winds</button></p>':'')+
   (solo?'<p>Experimental guidance from Google Cloud Storage. No gust field. '+external('https://storage.googleapis.com/weathernext-public/terms-of-use.pdf','WeatherNext terms ↗')+'</p>':'')+
   '<div role="alert" id="wnError">'+esc(wnNotice)+'</div>'
 }
-const wnExpired=()=>forecasts[wnModel]&&Date.now()-forecasts[wnModel].init>=86400000
+const wnExpired=()=>[forecasts[wnModel],soaring].some(f=>f&&Date.now()-f.init>=86400000)
 setInterval(()=>{if(tab==='forecast'&&wnExpired())compareRows()},30000)
 function compareRows(){
- if(wnExpired()){
+ if(soaring&&Date.now()-soaring.init>=86400000){
+  soaring=null
+  soaringStatus='Run expired. Refresh for the latest estimates.'
+ }
+ if(forecasts[wnModel]&&Date.now()-forecasts[wnModel].init>=86400000){
   forgetWeatherNext()
   wnNotice='Run expired. Load a newer forecast.'
  }
  updateWeatherNextPanel()
- const included=forecasts[wnModel]?[...modelNames,wnModel]:modelNames
- const empty=modelView===wnModel&&!forecasts[wnModel]
+ const wn=forecasts[wnModel]||soaring
+ const included=wn?[...modelNames,wnModel]:modelNames
+ const empty=modelView===wnModel&&!wn
  $('#forecastDays').hidden=empty
  if(empty)$('#matrix').innerHTML=''
 
  const ready=modelNames.every(n=>n in forecasts)
- const metrics=[['speed','Speed',unit],['direction','Direction',''],['gust','Gust', 'surface'],['townTemp',site.town.name,'temp °F'],['temp','Launch','temp °F'],['top','Thermal top','ft MSL']]
+ const standard=[['speed','Speed',unit],['direction','Direction',''],['gust','Gust', 'surface'],['townTemp',site.town.name,'temp °F'],['temp','Launch','temp °F'],['top','Thermal top','ft MSL']]
  const groups=modelView==='All models'?['Median',...included]:[modelView]
  if(!empty)$('#matrix').innerHTML=groups.map(n=>{
   const isMedian=n==='Median'
-  const pending=isMedian?!ready:!(n in forecasts)
+  const heights=n===wnModel&&!forecasts[wnModel]
+  const metrics=n===wnModel?[...(heights?standard.slice(-1):standard),['cloudBase','Cloud base','ft MSL']]:standard
+  const pending=isMedian?!ready:n===wnModel?!wn:!(n in forecasts)
   const points=pending?[]:forecastDates.flatMap(d=>periods.map(h=>{
-   const rows=(isMedian?included:[n]).map(name=>atTime(forecasts[name],d,h))
+   if(n===wnModel){
+    const row=atTime(wn,d,h)
+    return {...forecastMetrics([row],altitude,site.feet),top:row?.top,cloudBase:row?.cloudBase}
+   }
+   const rows=(isMedian?included:[n]).map(name=>atTime(name===wnModel?wn:forecasts[name],d,h))
    return forecastMetrics(rows,altitude,site.feet)
   }))
   const days=forecastDates.map((date,i)=>{
@@ -430,9 +474,14 @@ function models(rev){
  $('#view').innerHTML=`<section class="panel">${titlebar('forecast','Model comparison',select)}
  <div class="model-tools"><div class="switch" role="group" aria-label="Forecast model">${options}</div>${arrows('forecastDays')}</div>
  <input type="file" id="wnFile" hidden accept=".json,application/json">
- <div id="wnPanel" class="hint" hidden></div>
- <div id="wnCloudPanel" class="hint" hidden>${wnSync.controls()}</div>
+ <div id="wnPublic" class="hint" role="status" hidden></div>
  <div class="scroll day-scroll" id="forecastDays" tabindex="0" role="region" aria-label="Seven-day model forecast"><table id="matrix" aria-label="Forecast by day and time"></table></div>${legend()}
+ <div id="wnNotes" class="hint" hidden>
+ <b>WeatherNext 3</b> · Thermal top estimates where dry lift ends. Cloud base estimates where air rising from ${esc(site.peak)} would condense, even if lift stops below that height. Clouds may never form. Both estimates are rounded to 100 ft MSL.
+ <details class="method"><summary>Experimental data and attribution</summary>
+ <p>Source · Google Cloud Storage · © 2024-6 Google LLC. Ridgecast uses Google’s experimental machine-learning forecasts under the ${external('https://storage.googleapis.com/weathernext-public/terms-of-use.pdf','WeatherNext licence terms')}. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</p>
+ <p>Approximate IP location uses ${external('https://www.nro.net/','NRO')} statistics under CC BY 4.0.</p></details></div>
+ <details id="wnCloudPanel" class="hint" hidden><summary>Private forecast options</summary><div id="wnPanel" hidden></div>${wnSync.controls()}</details>
  <div id="missing"></div><div class="hint">A dash means no forecast at that time or level. Stable means the model shows no dry lift from the forecast point.
  <details class="method"><summary>Data sources and calculations</summary>
  <p>${external('https://open-meteo.com/en/docs','Open-Meteo')} provides the best-match forecast for Overview and Hourly. This view compares NOAA RRFS and HRRR over the continental US, ECMWF IFS 0.25° and global GFS. Each model has its own forecast window.</p>
@@ -443,6 +492,7 @@ function models(rev){
  <p>Stable profiles count as zero rise from ${ft(site.feet)} for the median. Unavailable profiles are excluded. Thermal tops are rounded to 100 ft. Local heating, moisture, wind and terrain can change actual lift.</p></details></div></section>
  <section class="panel">${titlebar('plane','Forecast tools')}<div class="tool-links">${external('https://getupdraft.app/overview','Updraft')}${external('https://www.windy.com/?'+site.loc.join(',')+',10','Windy')}${external('https://ai-weather-guy.com/','AI Weather Guy')}</div></section>`
  wnSync.mount()
+ loadSoaring(rev)
  compareRows()
  wnSync.sync()
  bindSlider('forecastDays')

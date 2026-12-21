@@ -1,0 +1,51 @@
+import {SITES,weatherNext} from '../../src/weather.js'
+import {isIP} from 'node:net'
+
+// Only two rounded, launch-specific estimates may leave the service.
+// Never return the original file, model input fields or validation errors.
+export function estimates(data,now=Date.now()){
+ if(data?.mode!=='profiles')throw Error('Pressure profiles missing')
+ const round=v=>Number.isFinite(v)?Math.round(v/100)*100:null
+ const sites={}
+ for(const id of Object.keys(SITES)){
+  const {rows}=weatherNext(data,id,now)
+  sites[id]=rows.map(({time,top,cloudBase})=>({time,top:round(top),cloudBase:round(cloudBase)}))
+ }
+ return {init:Date.parse(data.init),sites}
+}
+
+// Country-level lookup cannot distinguish restricted Ukrainian territories.
+// Require every hop to resolve, including the address appended by Cloud Run.
+const blocked=new Set(['JP','KR','ID','CU','IR','KP','UA','RU','XX','ZZ','EU','AP'])
+export function permitted(header,country){
+ if(typeof header!=='string'||!header||header.length>512)return false
+ return header.split(',').every(part=>{
+  const ip=part.trim()
+  if(!isIP(ip))return false
+  const code=country(ip)
+  return /^[A-Z]{2}$/.test(code)&&!blocked.has(code)
+ })
+}
+
+export function handler(read,country,now=Date.now){
+ let pending,until=0
+ return async(req,res)=>{
+  res.setHeader('Access-Control-Allow-Origin','https://cjessett.github.io')
+  res.setHeader('Cache-Control','private, no-store')
+  res.setHeader('Content-Type','application/json')
+  res.setHeader('X-Content-Type-Options','nosniff')
+  const fail=code=>{res.statusCode=code;res.end('{}')}
+  if(req.method!=='GET'||req.url!=='/forecast.json')return fail(404)
+  try{
+   if(!permitted(req.headers['x-forwarded-for'],country))return fail(403)
+   const t=now()
+   if(!pending||t>=until){
+    until=t+300000
+    pending=read().then(data=>estimates(data,now())).catch(()=>{until=now()+30000;return null})
+   }
+   const value=await pending
+   if(!value||now()-value.init>=86400000)return fail(503)
+   res.end(JSON.stringify(value))
+  }catch{fail(503)}
+ }
+}

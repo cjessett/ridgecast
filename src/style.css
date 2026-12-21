@@ -467,3 +467,8 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
 #wnCloud input{display:block;width:min(100%,440px);background:#0b1623;border:1px solid var(--line);border-radius:6px;color:white;padding:8px}
 #wnCloud .pill{padding:7px 12px}
 #wnCloudPanel[hidden],#wnDisconnect[hidden]{display:none}
+#wnPublic strong,#wnCloudPanel>summary{color:var(--accent)}
+#wnCloudPanel>summary{cursor:pointer}
+#wnPublic,#wnNotes{background:#102333}
+#matrix td.cloud-base{background:#18314b;color:#c2e5ff}
+.model-tools .paging[hidden],label.group[hidden],.legend[hidden]{display:none}

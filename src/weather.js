@@ -254,8 +254,10 @@ export function weatherNext(data,siteKey,now=Date.now()){
    return windAt(source.filter(([,u,v])=>bounded(u,-200,200)!==null&&bounded(v,-200,200)!==null)
     .map(([z,u,v])=>[z,Math.hypot(u,v)*mph,(Math.atan2(-u,-v)*180/Math.PI+360)%360]),ft)
   })
-  const top=thermalTop(site.feet*.3048,temp,fahrenheit(item.dew),launch.map(([z,,,t])=>[z,fahrenheit(t)]))
-  return {time,temp,townTemp,top,winds:[surface,...winds],gust:null}
+  const dew=profile?fahrenheit(item.dew):null
+  const cloudBase=valid(temp)&&valid(dew)?site.feet+(2+Math.max(0,temp-dew)*5/9*125)/.3048:null
+  const top=thermalTop(site.feet*.3048,temp,dew,launch.map(([z,,,t])=>[z,fahrenheit(t)]))
+  return {time,temp,townTemp,top,cloudBase,winds:[surface,...winds],gust:null}
  })
  if(!rows.some(r=>r.winds[0]&&valid(r.temp)&&r.time.slice(0,10)>=dateKey(new Date(now))))
   throw Error('No current WeatherNext 3 forecast for this launch.')
