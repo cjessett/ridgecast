@@ -29,3 +29,14 @@ test('south slope gains direct winter sun, no direct beam at night',()=>{
  assert.equal(terrain('ej').latitude,34.49403)
  assert.equal(new URL(localLiftURL('front')).searchParams.get('elevation'),'617')
 })
+test('RRFS uses its own five-day request and the same terrain as HRRR',()=>{
+ for(const site of ['sb','ojai','pine','ej','front','peak']){
+  const h=new URL(localLiftURL(site,['surface_pressure'])).searchParams
+  const r=new URL(localLiftURL(site,['surface_pressure'],'RRFS')).searchParams
+  assert.equal(r.get('models'),'ncep_rrfs_conus')
+  assert.equal(r.get('forecast_days'),'5')
+  assert.equal(h.get('forecast_days'),'3')
+  assert.equal(h.get('models'),'ncep_hrrr_conus')
+  for(const field of ['latitude','longitude','tilt','azimuth','hourly','elevation'])assert.equal(h.get(field),r.get(field))
+ }
+})

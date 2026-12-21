@@ -236,18 +236,21 @@ function tint(k,m){
  return v<5?'light':v<12?'breeze':v<20?'brisk':'fast'
 }
 let liftMode='standard',parcelForecast=null,parcelWN=null,parcelPending=false,liftRequest=0
+function parcelSelection(){
+ const [model,id]=liftMode.split(':')
+ return {model:id?model:'HRRR',id:id||key,single:!!id,other:extraLiftSites[id]}
+}
 async function requestParcels(rev){
  const request=++liftRequest
  parcelForecast=parcelWN=null
  parcelPending=liftMode!=='standard'
  compareRows()
  if(!parcelPending)return
- const other=extraLiftSites[liftMode]
- const id=other?liftMode:key
+ const {model,id,single,other}=parcelSelection()
  const feet=other?.feet??site.lift?.feet??site.feet
  const [local,remote]=await Promise.all([
-  json(localLiftURL(id,parcelFields)).then(data=>parcelRows(data,feet)).catch(()=>null),
-  other?null:json('https://ridgecast-soaring-674737654808.us-east1.run.app/parcel.json').catch(()=>null)
+  json(localLiftURL(id,parcelFields,model)).then(data=>parcelRows(data,feet)).catch(()=>null),
+  single?null:json('https://ridgecast-soaring-674737654808.us-east1.run.app/parcel.json').catch(()=>null)
  ])
  if(revision!==rev||request!==liftRequest)return
  parcelPending=false
@@ -293,13 +296,13 @@ function compareRows(){
  }
  $('#wnPublic').innerHTML=soaring?'<strong>WeatherNext 3</strong> · Run '+dated(soaring.init):esc(soaringStatus)
  $('#wnNotes').hidden=!soaring
- const experiment=liftMode!=='standard',other=extraLiftSites[liftMode]
+ const experiment=liftMode!=='standard',{model,single,other}=parcelSelection()
  const source=other?.name??site.lift?.name??site.peak,feet=other?.feet??site.lift?.feet??site.feet
  const wnPoints=forecastDates.flatMap(d=>periods.map(h=>{
   const base=atTime(soaring,d,h)
   if(!experiment)return combineLift(base,atTime(localForecast,d,h))
   const local=atTime(parcelForecast,d,h)
-  if(other)return local?{...local,method:'HRRR'}:null
+  if(single)return local?{...local,method:model}:null
   const wn=soaring&&parcelWN?.init===soaring.init?atTime(parcelWN,d,h):null
   const hasParcel=valid(wn?.tol)&&valid(wn?.strength)
   const m=combineLift(hasParcel?wn:base,local)
@@ -308,10 +311,13 @@ function compareRows(){
   m.baseline=!hasParcel
   return m
  }))
+ const last=parcelForecast?.rows.at(-1)?.time
+ const through=last?' through '+new Date(last.slice(0,10)+'T12:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:zone})+' at '+clock(Number(last.slice(11,13)))+' PT':''
+ $('#blendNote').hidden=single
  $('#parcelStatus').hidden=!experiment
  $('#parcelStatus').textContent=parcelPending?'Loading experimental profiles…':
-  (other?'HRRR only at '+source+'. ':wnPoints.some(m=>m?.baseline)?'WN3* uses the standard estimate where parcel data is unavailable. ':'')+
-  (parcelForecast?.rows.length?'':'HRRR parcel data unavailable. ')+
+  (single?model+' only at '+source+through+'. ':wnPoints.some(m=>m?.baseline)?'WN3* uses the standard estimate where parcel data is unavailable. ':'')+
+  (parcelForecast?.rows.length?'':model+' parcel data unavailable. ')+
   'Experimental only. Peak core speed can exceed sustained climb. Use official forecasts for flight decisions.'
  const liftValue=(m,k)=>!valid(m?.[k])?'—':k==='strength'?m.strength.toFixed(1):m.tol===0?'Weak':m.tol.toLocaleString('en-US')
  const liftCell=(m,k)=>{
@@ -325,7 +331,7 @@ function compareRows(){
    liftValue(m,k)+(top?'<small>'+m.method+'</small>':'')
   return `<td class="${color}" title="${tip}" aria-label="${tip}">${label}</td>`
  }
- const thermalRow=`<tr class="wn-header"><th colspan="${wnPoints.length+1}"><span>${experiment?'Parcel test · '+source:'WeatherNext 3 · HRRR where available'}</span></th></tr>`+
+ const thermalRow=`<tr class="wn-header"><th colspan="${wnPoints.length+1}"><span>${experiment?(single?model+' test · ':'Parcel test · ')+source:'WeatherNext 3 · HRRR where available'}</span></th></tr>`+
   '<tr class="wn-top"><th scope="row">Top of usable lift<small>ft MSL</small></th>'+
   wnPoints.map(m=>liftCell(m,'tol')).join('')+'</tr><tr class="wn-strength"><th scope="row">Thermal strength<small>Peak · m/s gross</small></th>'+
   wnPoints.map(m=>liftCell(m,'strength')).join('')+'</tr>'
@@ -369,14 +375,14 @@ function models(rev){
  <div class="model-tools"><div class="switch" role="group" aria-label="Forecast model">${options}</div>${arrows('forecastDays')}</div>
  <div class="lift-method"><label>Lift calculation <select class="pill" id="liftMode">
  <option value="standard">Standard</option><option value="parcel">Parcel test · ${site.lift?.name??site.peak}</option>
- ${key==='sb'?Object.entries(extraLiftSites).map(([id,v])=>`<option value="${id}">HRRR test · ${v.name}</option>`).join(''):''}</select></label>
+ ${['HRRR','RRFS'].map(model=>`<optgroup label="${model} only">${[[key,{name:site.lift?.name??site.peak}],...(key==='sb'?Object.entries(extraLiftSites):[])].map(([id,v])=>`<option value="${model}:${id}">${model} test · ${v.name}</option>`).join('')}</optgroup>`).join('')}</select></label>
  <small id="parcelStatus" role="status" hidden></small></div>
  <div class="scroll day-scroll" id="forecastDays" tabindex="0" role="region" aria-label="Seven-day model forecast"><table id="matrix" aria-label="Forecast by day and time"></table></div>${legend()}
  <div id="wnPublic" class="hint" role="status"></div>
  <div id="wnNotes" class="hint" hidden>
- Standard source · ${site.lift?.name??site.peak} · ${ft(site.lift?.feet??site.feet)} MSL. WN3 + HRRR shows the midpoint of the two estimates. Amber cells show disagreement, with WN3 above HRRR. WN3 alone covers later periods and gaps. Weak means the estimated updraft never exceeds 1.2 m/s sink. Strength is peak rising air before sink.
+ <span id="blendNote">Standard source · ${site.lift?.name??site.peak} · ${ft(site.lift?.feet??site.feet)} MSL. WN3 + HRRR shows the midpoint of the two estimates. Amber cells show disagreement, with WN3 above HRRR. WN3 alone covers later periods and gaps.</span> Weak means the estimated updraft never exceeds 1.2 m/s sink. Strength is peak rising air before sink.
  <details class="method"><summary>Lift calculation and attribution</summary>
- <p>Parcel test follows rising air through the temperature and moisture profile. It mixes in surrounding air and carries momentum through thin stable layers. Dry lift stops at saturation or the first loss of usable climb. Coarse profiles can miss inversions. The test keeps the same 1.2 m/s sink rate. Other Santa Barbara sources are HRRR-only sensitivity checks.</p>
+ <p>Parcel test follows rising air through the temperature and moisture profile. It mixes in surrounding air and carries momentum through thin stable layers. Dry lift stops at saturation or the first loss of usable climb. Coarse profiles can miss inversions. The test keeps the same 1.2 m/s sink rate. HRRR and RRFS tests use the selected model alone. Dashes indicate missing or unresolved periods.</p>
  <p>In Standard mode, top of usable lift is where the modeled thermal core weakens to 1.2 m/s. We apply that threshold before rounding. WN3 uses the lower of neutral buoyancy and estimated condensation. HRRR uses mixing depth capped at estimated condensation and sunlight on the local slope. Slope and aspect come from ${external('https://open-meteo.com/en/docs/elevation-api','Copernicus GLO-90 via Open-Meteo')}. Each model is calculated separately. If only one predicts usable lift, we show both results. A midpoint is an experimental summary, not a guaranteed ceiling. We assume 25% of the previous hour’s incoming sunlight becomes sensible heat and use a simplified ${external('https://ntrs.nasa.gov/citations/20060004052','Allen updraft profile')}. These estimates are uncalibrated and excluded from the model medians.</p>
  ${key==='sb'?'<p>Skyport and La Cumbre share the same model grid points. We use Skyport’s elevation for the front slopes. The model cannot resolve individual sunny slopes or the marine layer at launch.</p>':''}
  <p>Source · Google Cloud Storage · © 2024-6 Google LLC. Ridgecast uses Google’s experimental machine-learning forecasts under the ${external('https://storage.googleapis.com/weathernext-public/terms-of-use.pdf','WeatherNext licence terms')}. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</p>
