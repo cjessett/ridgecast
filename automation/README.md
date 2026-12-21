@@ -18,10 +18,12 @@ bash automation/setup.sh prepare-personal
 3. Download the client JSON, rename it to `wn-desktop.json` and upload it to your Cloud Shell home directory outside the checkout. Run the command below. Confirm the project ID and sign in with the approved account. Follow the Google CLI prompt privately. The script isolates the login, writes the resulting grant to a new version in Secret Manager and removes its temporary configuration. Remove the uploaded client file from Cloud Shell afterward.
 
 ```sh
-bash automation/authorize.sh ~/wn-desktop.json --no-launch-browser
+bash automation/authorize.sh ~/wn-desktop.json --no-browser
 ```
 
-If your browser cannot finish the remote flow, run the same script without `--no-launch-browser` on your Mac with the Google Cloud CLI installed, signed in and set to that same project. Use the local path to the downloaded desktop JSON. This is a one-time setup, and your Mac can be offline afterward.
+Cloud Shell prints a command starting with `gcloud auth application-default login --remote-bootstrap`. Run that command on a trusted computer with a browser and [gcloud CLI](https://cloud.google.com/sdk/docs/install-sdk) version 372 or newer. Sign in, then paste the resulting URL into the waiting Cloud Shell prompt. Treat both the command and URL as private.
+
+If your browser cannot finish the remote flow, run the same script without `--no-browser` on your Mac with the Google Cloud CLI installed, signed in and set to that same project. Use the local path to the downloaded desktop JSON. This is a one-time setup, and your Mac can be offline afterward.
 
 4. Back in Cloud Shell choose **one** command. The surface option avoids paid profile reads. The profiles option adds winds aloft and estimated thermal tops and requires your personal account to have `serviceusage.services.use` on the billing-enabled project. Charges are possible.
 

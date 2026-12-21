@@ -17,13 +17,19 @@ read -r -p 'Confirm the destination by typing the project ID: ' confirm
 [[ "$project" == "$confirm" ]] || exit 1
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-flags=()
-if [[ "${CLOUD_SHELL:-}" == true || "${2:-}" == --no-launch-browser ]]; then
-  flags+=(--no-launch-browser)
+mode=${2:-}
+set --
+case "$mode" in
+  --no-browser|--no-launch-browser) set -- --no-browser ;;
+  '') if [[ "${CLOUD_SHELL:-}" == true ]]; then set -- --no-browser; fi ;;
+  *) echo 'Expected --no-browser or no flag.' >&2; exit 2 ;;
+esac
+if (( $# )); then
+  echo 'Run the generated remote-bootstrap command on a trusted computer with gcloud 372+ and a browser. Paste its result only here.'
 fi
 # Separate configuration avoids overwriting personal ADC or uploading an existing file.
 CLOUDSDK_CONFIG="$dir" gcloud auth application-default login --client-id-file="$client" \
-  --scopes=https://www.googleapis.com/auth/devstorage.read_only "${flags[@]}"
+  --scopes=https://www.googleapis.com/auth/devstorage.read_only "$@"
 python3 - "$dir/application_default_credentials.json" "$client" <<'PY'
 import json, sys
 with open(sys.argv[1]) as f, open(sys.argv[2]) as client:
