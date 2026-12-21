@@ -15,15 +15,17 @@ bash automation/setup.sh prepare-personal
 ```
 
 2. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), set up the consent screen, add the Cloud Storage read-only scope and create a **Desktop app** OAuth client solely for this reader. Use your approved Google account as a test user while testing. External apps in Testing normally have a seven-day refresh token lifetime for this scope. For unattended use, switch the audience to In production subject to Google's requirements, then authorize again. This status does not publish your data. See [Google OAuth token expiration](https://developers.google.com/identity/protocols/oauth2#expiration).
-3. Download the client JSON, rename it to `wn-desktop.json` and upload it to your Cloud Shell home directory outside the checkout. Run the command below. Confirm the project ID and sign in with the approved account. Follow the Google CLI prompt privately. The script isolates the login, writes the resulting grant to a new version in Secret Manager and removes its temporary configuration. Remove the uploaded client file from Cloud Shell afterward.
+3. Download the Desktop client JSON to your Mac as `~/Downloads/wn-desktop.json`. Use a trusted local terminal with Python 3.10+, Git, a browser and the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install-sdk). Run these commands locally, substituting the project ID from step 1. In an existing local checkout use `git pull --ff-only` instead of cloning.
 
 ```sh
-bash automation/authorize.sh ~/wn-desktop.json --no-browser
+gcloud auth login
+gcloud config set project YOUR_PROJECT_ID
+git clone --depth 1 https://github.com/cjessett/ridgecast.git
+cd ridgecast
+bash automation/authorize.sh ~/Downloads/wn-desktop.json
 ```
 
-Cloud Shell prints a command starting with `gcloud auth application-default login --remote-bootstrap`. Run that command on a trusted computer with a browser and [gcloud CLI](https://cloud.google.com/sdk/docs/install-sdk) version 372 or newer. Sign in, then paste the resulting URL into the waiting Cloud Shell prompt. Treat both the command and URL as private.
-
-If your browser cannot finish the remote flow, run the same script without `--no-browser` on your Mac with the Google Cloud CLI installed, signed in and set to that same project. Use the local path to the downloaded desktop JSON. This is a one-time setup, and your Mac can be offline afterward.
+The first login is for managing Secret Manager with your local CLI. The script opens a second browser sign-in for the approved WeatherNext account using Google's desktop OAuth library. Confirm the project and read-only storage scope. The grant goes directly to Secret Manager through standard input. No application-default login or remote bootstrap is needed. Your Mac can be offline afterward.
 
 4. Back in Cloud Shell choose **one** command. The surface option avoids paid profile reads. The profiles option adds winds aloft and estimated thermal tops and requires your personal account to have `serviceusage.services.use` on the billing-enabled project. Charges are possible.
 
