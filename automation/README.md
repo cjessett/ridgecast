@@ -133,3 +133,24 @@ bash automation/setup.sh personal-profiles && bash automation/soaring/deploy.sh
 ```
 
 An already cached run stays in place to avoid paying for a repeat download. WN3* can remain until the next successful new cycle. Confirm the parcel endpoint has non-null strengths once that cycle arrives. The service returns missing estimates for profiles without humidity. No historical WeatherNext runs are scheduled.
+
+## Cloudflare cutover
+
+Run from a clean main checkout on the Mac with Node 22+, Git push access to cjessett/ridgecast, Docker (Colima), Python 3 and gcloud configured for the existing job. Use the account that owns ridgecast-worker. The existing Worker deployment will be replaced. Confirm Workers Free is selected in the Cloudflare dashboard.
+
+```sh
+cd ~/ridgecast
+git pull --ff-only
+gcloud config set project wn3-forecast-518402
+docker info >/dev/null 2>&1 || colima start
+npx --yes wrangler@4.176.2 login
+bash automation/cloudflare/migrate.sh
+```
+
+The script creates a dedicated signing secret in Google Secret Manager and deploys the same key as a Worker secret. Only the per-upload signature crosses the publication endpoint. A temporary owner-only secrets file is cleaned up on exit. The procedure redeploys the existing six-hour job, runs it once, then verifies the two feeds for all three sites. Existing Requester Pays settings still apply. The private snapshot stays in Google Cloud. A cached cycle can be published without an additional ensemble download.
+
+The script commits only the client URL and attribution change, pushes it to main, waits for Pages and rechecks both feeds before turning on IAM checks and removing public invoker bindings from ridgecast-soaring. Finally it tests for anonymous denial. Do not run the legacy service deploy script after cutover. The Google service stays private for rollback. Old browser tabs may need a refresh.
+
+If deployment succeeded but feed sync or Pages timed out, run `bash automation/cloudflare/migrate.sh --finish` from the updated clean main checkout. A failed git push requires resolving the git error and pushing the pending client commit first. Until anonymous denial is verified, treat the Google endpoints as public. For later Worker-only changes run `npx --yes wrangler@4.176.2 deploy --config automation/cloudflare/wrangler.jsonc` using the existing secret.
+
+The public Worker checks Cloudflare country metadata before every read, including cache hits. Unknown and restricted locations fail closed. Per-IP throttling is 30 requests per minute per Cloudflare location and is approximate. KV reads have a 60-second cache and validated snapshots can be held in an isolate for 30 minutes. Both feeds share a key, expire 24 hours after model initialization and never proxy to Google on a miss. Public demand can exhaust Workers Free quotas. The scheduled job, storage, images and secrets can still incur Google charges.

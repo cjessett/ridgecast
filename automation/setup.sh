@@ -44,7 +44,7 @@ assert str(b["projectNumber"])==sys.argv[1] and b["location"].lower()=="us-east1
 assert b["iamConfiguration"]["publicAccessPrevention"]=="enforced"
 assert b["iamConfiguration"]["uniformBucketLevelAccess"]["enabled"]
 ' "$number"
-  gcloud storage buckets add-iam-policy-binding "gs://$bucket" --member="serviceAccount:$worker" --role=roles/storage.objectUser >/dev/null
+  gcloud storage buckets add-iam-policy-binding "gs://$bucket" --member="serviceAccount:$worker" --role=roles/storage.objectUser --condition=None >/dev/null
   env="OUTPUT_BUCKET=$bucket"
   secrets=(--clear-secrets)
   if [[ "$1" == personal-* ]]; then
@@ -59,14 +59,32 @@ assert b["iamConfiguration"]["uniformBucketLevelAccess"]["enabled"]
     fi
     env+=",PROFILE_PROJECT=$project"
   fi
+  if [[ "$1" == *profiles && "$project" == wn3-forecast-518402 ]]; then
+    if [[ -n "${RIDGECAST_CF_VERSION:-}" ]]; then
+      version="$RIDGECAST_CF_VERSION"
+    else
+      version=""
+      if grep -q 'ridgecast-worker.cjessett.workers.dev' ../src/client.js; then
+        gcloud secrets versions describe latest --secret=ridgecast-cloudflare --project="$project" >/dev/null
+        version=latest
+      fi
+    fi
+    if [[ -n "$version" ]]; then
+      [[ "$version" == latest || "$version" =~ ^[0-9]+$ ]] || exit 1
+      env+=",CF_PUBLISH_KEY=/secrets/publish/key,CF_VERSION=$version"
+      publisher="/secrets/publish/key=ridgecast-cloudflare:$version"
+      if [[ "$1" == personal-* ]]; then secrets[0]+=",$publisher"; else secrets=(--set-secrets="$publisher"); fi
+    fi
+  fi
   repo="$region-docker.pkg.dev/$project/$name"
   gcloud artifacts repositories describe "$name" "${timer[@]}" >/dev/null 2>&1 ||
     gcloud artifacts repositories create "$name" "${timer[@]}" --repository-format=docker
-  # Both builders get only the three worker files, never the checkout or credentials.
+  # Only staged code enters the image. Credentials are mounted at runtime.
   dir=$(mktemp -d)
   trap 'rm -rf "$dir"' EXIT
-  cp Dockerfile job.py ../scripts/weathernext.py "$dir/"
-  tag=$(cat "$dir/Dockerfile" "$dir/job.py" "$dir/weathernext.py" |
+  cp Dockerfile job.py ../scripts/weathernext.py ../src/weather.js ../src/parcel.js soaring/derived.js cloudflare/publish.mjs "$dir/"
+  chmod 644 "$dir"/*
+  tag=$(cat "$dir"/* |
     python3 -c 'import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:16])')
   image="$repo/exporter:$tag"
   if ! gcloud artifacts docker images describe "$image" >/dev/null 2>&1; then
@@ -83,7 +101,7 @@ assert b["iamConfiguration"]["uniformBucketLevelAccess"]["enabled"]
   verb=create
   if gcloud scheduler jobs describe "$name" "${timer[@]}" >/dev/null 2>&1; then verb=update; fi
   gcloud scheduler jobs "$verb" http "$name" "${timer[@]}" --schedule='20 2,8,14,20 * * *' --time-zone=Etc/UTC --http-method=POST --uri="https://run.googleapis.com/v2/projects/$project/locations/$region/jobs/$name:run" --oauth-service-account-email="$scheduler" --max-retry-attempts=0
-  echo "Private forecast ready in $bucket. For public lift estimates deploy automation/soaring/deploy.sh."
+  echo "Private forecast ready in $bucket."
   ;;
  pause|resume) gcloud scheduler jobs "$1" "$name" "${timer[@]}" ;;
  *) echo 'Choose prepare, prepare-personal, surface, profiles, personal-surface, personal-profiles, pause or resume.'; exit 2 ;;

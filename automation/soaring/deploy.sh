@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Deploy only the derived view. Never change the job, its secrets or the bucket's public access.
 set -euo pipefail
+if grep -q 'ridgecast-worker.cjessett.workers.dev' "$(dirname "$0")/../../src/client.js"; then
+  echo "Cloudflare is active. Refusing to reopen anonymous Google access."
+  exit 1
+fi
 cd "$(dirname "$0")"
 project=wn3-forecast-518402
 region=us-east1

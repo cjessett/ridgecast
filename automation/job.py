@@ -105,5 +105,17 @@ if __name__ == "__main__":
     from obstore.auth.google import GoogleCredentialProvider
     creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
     source = source_credentials(creds, os.environ.get("WN_USER_GRANT"))
-    print(refresh(AuthorizedSession(creds), GoogleCredentialProvider(credentials=source),
+    session = AuthorizedSession(creds)
+    print(refresh(session, GoogleCredentialProvider(credentials=source),
                   os.environ["OUTPUT_BUCKET"], os.environ.get("PROFILE_PROJECT"), datetime.now(timezone.utc)))
+
+    if os.environ.get("CF_PUBLISH_KEY"):
+        # Publish even when refresh reused a cycle. Never send the GCS file
+        # outside this container, or give Google authorization to Cloudflare.
+        import subprocess
+        bucket = os.environ["OUTPUT_BUCKET"]
+        response = session.get(f"https://storage.googleapis.com/storage/v1/b/{bucket}/o/{OBJECT}",
+                               params={"alt":"media"}, timeout=25)
+        response.raise_for_status()
+        subprocess.run(["node", "automation/cloudflare/publish.mjs"],
+                       input=response.content, check=True, timeout=90)
