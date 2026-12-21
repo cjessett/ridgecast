@@ -235,126 +235,6 @@ function tint(k,m){
  if(k==='temp'||k==='townTemp')return v<50?'cool':v<70?'mild':'warm'
  return v<5?'light':v<12?'breeze':v<20?'brisk':'fast'
 }
-const wnStorage='ridgecast:wn3:v1'
-let wnData=null,wnNotice=''
-function forgetWeatherNext(){
- wnData=null
- delete forecasts[wnModel]
- try{sessionStorage.removeItem(wnStorage)}catch{}
-}
-function readWeatherNext(){
- try{
-  if(!wnData)wnData=JSON.parse(sessionStorage.getItem(wnStorage)||'null')
-  if(wnData)forecasts[wnModel]=weatherNext(wnData,key)
- }catch(e){
-  if(wnData)wnNotice=e.message
-  forgetWeatherNext()
- }
-}
-// Optional private GCS sync. Keep OAuth grants only in this page's memory.
-const wnSync=(()=>{
- const settingsKey='ridgecast:wn3:cloud'
- let config={},grant=null,loading=false,epoch=0,status='',script
- try{config=JSON.parse(localStorage.getItem(settingsKey))||{}}catch{}
- const controls=()=>`<details id="wnCloud"><summary>Private Google Cloud sync</summary>
- <p>After <a class="source" target="_blank" rel="noopener" href="https://github.com/cjessett/ridgecast/tree/main/automation">setting up the scheduled job ↗</a>, sign in to read your private forecast. Google grants read access to all Cloud Storage data this account can access. Ridgecast requests only the forecast file. Use a dedicated account for narrower access.</p>
- <label>Project ID <input id="wnProject" autocomplete="off"></label>
- <label>Web client ID <input id="wnClient" placeholder="…apps.googleusercontent.com" autocomplete="off"></label>
- <button class="pill" id="wnConnect">Sign in with Google</button>
- <button class="pill" id="wnDisconnect">Disconnect</button>
- <p>Only enter public IDs. Never paste a secret or key. Sign in again when access expires.</p></details>
- <div id="wnStatus" role="status"></div>`
- function show(msg=status){
-  status=msg
-  if($('#wnStatus'))$('#wnStatus').textContent=status
- }
- function mount(){
-  $('#wnProject').value=config.project||''
-  $('#wnClient').value=config.client||''
-  $('#wnDisconnect').hidden=!config.project&&!grant
-  show()
-  $('#wnCloud').ontoggle=()=>{
-   if(!$('#wnCloud')?.open||script||window.google?.accounts?.oauth2)return
-   script=document.createElement('script')
-   script.src='https://accounts.google.com/gsi/client'
-   script.onerror=()=>{script=null;show('Cannot load Google sign-in. Check content blocking.')}
-   document.head.append(script)
-  }
- }
- function stop(){
-  epoch++
-  grant=null
-  loading=false
-  config={}
-  try{localStorage.removeItem(settingsKey)}catch{}
-  show('')
- }
- async function sync(){
-  if(loading||!grant||tab!=='forecast')return
-  if(Date.now()>=grant.until){
-   grant=null
-   show('Google session expired. Sign in again to sync.')
-   return
-  }
-  const id=epoch
-  loading=true
-  show('Checking the private forecast…')
-  try{
-   const url='https://storage.googleapis.com/storage/v1/b/'+config.project+'-ridgecast-wn3/o/ridgecast-wn3.json?alt=media'
-   const res=await fetch(url,{headers:{Authorization:'Bearer '+grant.token},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)})
-   if(!res.ok)throw Error()
-   const file=await res.blob()
-   if(id!==epoch||tab!=='forecast')return
-   await importWeatherNext({files:[file]},id)
-   if(id===epoch)show(wnNotice?'Check the private forecast file.':'Synced with Google Cloud · '+localTime())
-  }catch{
-   if(id===epoch)show('Could not sync. Check the project ID, sign-in and private bucket permissions.')
-  }finally{if(id===epoch)loading=false}
- }
- function connect(){
-  const project=$('#wnProject').value.trim(),client=$('#wnClient').value.trim()
-  if(!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project)||!/^\d+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(client))
-   return show('Enter your project ID and Google OAuth web client ID.')
-  if(!window.google?.accounts?.oauth2)return show('Wait for Google sign-in to load and try again.')
-  const id=++epoch
-  loading=false
-  grant=null
-  window.google.accounts.oauth2.initTokenClient({
-   client_id:client,scope:'https://www.googleapis.com/auth/devstorage.read_only',include_granted_scopes:false,
-   error_callback:()=>show('Google sign-in did not complete.'),
-   callback:r=>{
-    if(id!==epoch)return
-    if(!r.access_token)return show('Google access was not granted.')
-    config={project,client}
-    try{localStorage.setItem(settingsKey,JSON.stringify(config))}catch{}
-    grant={token:r.access_token,until:Date.now()+(Number(r.expires_in)-30)*1000}
-    if($('#wnDisconnect'))$('#wnDisconnect').hidden=false
-    sync()
-   }
-  }).requestAccessToken({prompt:''})
- }
- return {controls,mount,connect,stop,sync,current:id=>id===epoch}
-})()
-async function importWeatherNext(input,syncId){
- const file=input.files[0],rev=revision
- if(!file)return
- input.value=''
- try{
-  if(file.size>500000)throw Error('Choose the small ridgecast-wn3.json file.')
-  const data=JSON.parse(await file.text())
-  if(revision!==rev||syncId!==undefined&&!wnSync.current(syncId))return
-  for(const id of Object.keys(SITES))weatherNext(data,id)
-  if(syncId===undefined)wnSync.stop()
-  wnData=data
-  wnNotice=''
-  forecasts[wnModel]=weatherNext(data,key)
-  try{sessionStorage.setItem(wnStorage,JSON.stringify(data))}catch{}
-  if(syncId===undefined)wnSync.mount()
-  compareRows()
- }catch(e){
-  if(revision===rev)$('#wnError').textContent=wnNotice=e instanceof SyntaxError?'Invalid JSON. Choose ridgecast-wn3.json.':e.message
- }
-}
 let soaring=null,soaringStatus=''
 async function loadSoaring(rev){
  soaring=null
@@ -377,41 +257,16 @@ async function loadSoaring(rev){
   if(revision===rev)compareRows()
  }
 }
-function updateWeatherNextPanel(heights){
- const panel=$('#wnPanel'),wn=forecasts[wnModel]
- $('#wnPublic').innerHTML=heights?'<strong>WeatherNext 3</strong> · Run '+dated(heights.init):esc(soaringStatus)
- $('#wnNotes').hidden=!heights&&!wn
- const surface=wn?.mode==='surface'
- const notebook='https://colab.research.google.com/github/cjessett/ridgecast/blob/main/weathernext.ipynb'
- const controls='<div class="group">'+external(notebook,'Open Colab ↗','pill')+
-  '<button type="button" class="pill" id="wnImport">'+(wn?'Replace file':'Load forecast')+'</button>'+
-  (wn?'<button id="wnRemove" class="pill">Remove</button>':'')+'</div>'
- const title=wn?'WeatherNext 3 · '+(surface?'Surface':'Surface & profiles')+' · Run '+dated(wn.init):'WeatherNext 3 · Private forecast'
- panel.innerHTML='<div class="wn-actions"><strong>'+title+'</strong>'+controls+'</div>'+
-  (!wn?'<p>For private readings, open Colab, run all cells with your approved Google account, then load <b>ridgecast-wn3.json</b> here. Use the forecast file only. Never select a credential file.</p><p>Surface data is the default. Winds aloft and thermal estimates require the optional billed ensemble download.</p>':
-   '<p>Included in the median where available. This forecast stays in this tab. Use private sync or replace the file for a newer run.</p>')+
-  (surface&&altitude?'<p>Winds aloft are unavailable in this file. <button class="source" id="wnSurface">Show surface winds</button></p>':'')+
-  '<div role="alert" id="wnError">'+esc(wnNotice)+'</div>'
-}
-const wnExpired=()=>[forecasts[wnModel],soaring].some(f=>f&&Date.now()-f.init>=86400000)
+const wnExpired=()=>soaring&&Date.now()-soaring.init>=86400000
 setInterval(()=>{if(tab==='forecast'&&wnExpired())compareRows()},30000)
 function compareRows(){
- if(soaring&&Date.now()-soaring.init>=86400000){
+ if(wnExpired()){
   soaring=null
   soaringStatus='Run expired. Refresh for the latest estimates.'
  }
- if(forecasts[wnModel]&&Date.now()-forecasts[wnModel].init>=86400000){
-  forgetWeatherNext()
-  wnNotice='Run expired. Load a newer forecast.'
- }
- const wn=forecasts[wnModel]
- const heights=wn?.mode==='profiles'?wn:soaring
- updateWeatherNextPanel(heights)
- const wnPoints=forecastDates.flatMap(d=>periods.map(h=>{
-  const top=atTime(heights,d,h)?.top
-  const privateRow=atTime(wn,d,h)
-  return privateRow?{...privateRow,top}:{top,winds:[]}
- }))
+ $('#wnPublic').innerHTML=soaring?'<strong>WeatherNext 3</strong> · Run '+dated(soaring.init):esc(soaringStatus)
+ $('#wnNotes').hidden=!soaring
+ const wnPoints=forecastDates.flatMap(d=>periods.map(h=>atTime(soaring,d,h)||{top:null,winds:[]}))
  const thermalRow='<tr class="wn-top"><th scope="row">WeatherNext 3<small>Thermal top ft MSL</small></th>'+
   wnPoints.map(m=>`<td class="${tint('top',m)}" title="WeatherNext 3 thermal top · ft MSL">${metricValue('top',m)}</td>`).join('')+'</tr>'
  const ready=modelNames.every(n=>n in forecasts)
@@ -447,33 +302,28 @@ function compareRows(){
 }
 function models(rev){
  forecasts={}
- readWeatherNext()
  forecastDates=currentDates()
  const select=`<label class="group muted">Wind altitude <select id="altitude" class="pill">${labels.map((l,i)=>`<option value="${i}" ${altitude===i?'selected':''}>${l}</option>`).join('')}</select></label>`
  const options=['Median',...modelNames,'All models'].map(n=>`<button data-model="${n}" aria-pressed="${modelView===n}">${n}</button>`).join('')
  $('#view').innerHTML=`<section class="panel">${titlebar('forecast','Model comparison',select)}
  <div class="model-tools"><div class="switch" role="group" aria-label="Forecast model">${options}</div>${arrows('forecastDays')}</div>
- <input type="file" id="wnFile" hidden accept=".json,application/json">
  <div class="scroll day-scroll" id="forecastDays" tabindex="0" role="region" aria-label="Seven-day model forecast"><table id="matrix" aria-label="Forecast by day and time"></table></div>${legend()}
  <div id="wnPublic" class="hint" role="status"></div>
  <div id="wnNotes" class="hint" hidden>
  <details class="method"><summary>Experimental data and attribution</summary>
  <p>Source · Google Cloud Storage · © 2024-6 Google LLC. Ridgecast uses Google’s experimental machine-learning forecasts under the ${external('https://storage.googleapis.com/weathernext-public/terms-of-use.pdf','WeatherNext licence terms')}. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</p>
  <p>Approximate IP location uses ${external('https://www.nro.net/','NRO')} statistics under CC BY 4.0.</p></details></div>
- <details id="wnCloudPanel" class="hint"><summary>Private forecast options</summary><div id="wnPanel"></div>${wnSync.controls()}</details>
  <div id="missing"></div><div class="hint">A dash means no forecast at that time or level. Stable means the model shows no dry lift from the forecast point.
  <details class="method"><summary>Data sources and calculations</summary>
  <p>${external('https://open-meteo.com/en/docs','Open-Meteo')} provides the best-match forecast for Overview and Hourly. This view compares NOAA RRFS and HRRR over the continental US, ECMWF IFS 0.25° and global GFS. Each model has its own forecast window.</p>
- <p>WeatherNext 3 uses the latest complete 15-day cycle available when you export. Hourly surface data uses 0.1° ensemble means at the nearest grid points, without a launch elevation correction. Optional 0.25° upper-air data averages 64 members and interpolates six-hour profiles to local times. The estimated thermal top uses that mean profile. The terrain and vertical resolution limit local accuracy. Check observations and official forecasts.</p>
+ <p>WeatherNext 3 uses the latest complete 15-day cycle available at the scheduled update. Hourly surface data uses 0.1° ensemble means at the nearest grid points, without a launch elevation correction. The 0.25° upper-air forecast averages 64 members and interpolates six-hour profiles to local times. The estimated thermal top uses that mean profile. The terrain and vertical resolution limit local accuracy. Check observations and official forecasts.</p>
  <p>Wind altitude controls speed and direction. Surface winds and gusts are at 10 m above ground. Gusts cover the preceding hour. Temperature is at 2 m above ground. Winds aloft use interpolated pressure-level wind vectors and heights.</p>
  <p>Each median uses the available models for that time and measurement. Directions account for north wraparound. VRB indicates no common directional semicircle or missing direction.</p>
  <p>Thermal tops use the hourly air temperature at ${site.peak} and a dry lapse rate of 9.8°C/km. The estimate ends where the rising air cools to the model’s ambient temperature or reaches its estimated condensation level, whichever comes first.</p>
  <p>Stable profiles count as zero rise from ${ft(site.feet)} for the median. Unavailable profiles are excluded. Thermal tops are rounded to 100 ft. Local heating, moisture, wind and terrain can change actual lift.</p></details></div></section>
  <section class="panel">${titlebar('plane','Forecast tools')}<div class="tool-links">${external('https://getupdraft.app/overview','Updraft')}${external('https://www.windy.com/?'+site.loc.join(',')+',10','Windy')}${external('https://ai-weather-guy.com/','AI Weather Guy')}</div></section>`
- wnSync.mount()
  loadSoaring(rev)
  compareRows()
- wnSync.sync()
  bindSlider('forecastDays')
  for(const n of modelNames)load('weather',n).catch(()=>null).then(data=>{
   if(revision!==rev)return
@@ -952,10 +802,6 @@ document.addEventListener('click',e=>{
  if(b.dataset.flightday){flightDate=b.dataset.flightday;showFlights();$('.days .active')?.scrollIntoView({block:'nearest',inline:'nearest'})}
  if(b.dataset.step)slide(b)
  if(b.dataset.hours){allHours=b.dataset.hours==='all';render()}
- if(b.id==='wnImport')$('#wnFile').click()
- if(b.id==='wnConnect')wnSync.connect()
- if(b.id==='wnRemove'||b.id==='wnDisconnect'){wnSync.stop();forgetWeatherNext();wnNotice='';wnSync.mount();compareRows()}
- if(b.id==='wnSurface'){altitude=0;$('#altitude').value='0';compareRows()}
  if(b.dataset.model){
   modelView=b.dataset.model
   document.querySelectorAll('[data-model]').forEach(el=>el.setAttribute('aria-pressed',el===b))
@@ -976,7 +822,6 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#choices').hidden){menu(false);$('#sites').focus()}})
 document.addEventListener('change',e=>{
- if(e.target.id==='wnFile')importWeatherNext(e.target)
  if(e.target.id==='heatMetric'){heatMetric=e.target.value;paintHeat()}
  if(e.target.id==='heatMonth'){heatMonth=e.target.value;paintHeat()}
  if(e.target.id==='historyDate')selectHistory(e.target.value)

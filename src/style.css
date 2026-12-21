@@ -446,12 +446,6 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
 }
 
 
-#wnPanel{background:#0e202c;padding-block:16px}
-#wnPanel strong,#wnPanel .source{color:var(--accent)}
-#wnPanel p{margin:7px 0 0}
-#wnPanel .wn-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-#wnPanel .pill{min-height:34px;padding:5px 10px;font-size:.82rem}
-#wnError{color:var(--warm)}
 .model-tools{flex-wrap:wrap}
 .model-tools .switch{flex-wrap:wrap}
 #forecastDays[hidden]{display:none}
@@ -459,14 +453,8 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
  .model-tools .switch button{padding-inline:1px;font-size:.77rem}
  #matrix .date-strip th:first-child{white-space:normal;font-size:.8rem}
 }
-#wnCloudPanel{padding-top:10px;background:#0e202c}
-#wnCloud summary{color:var(--accent);cursor:pointer}
-#wnCloud label{display:block;margin:10px 0}
-#wnCloud input{display:block;width:min(100%,440px);background:#0b1623;border:1px solid var(--line);border-radius:6px;color:white;padding:8px}
-#wnCloud .pill{padding:7px 12px}
-#wnCloudPanel[hidden],#wnDisconnect[hidden]{display:none}
-#wnPublic strong,#wnCloudPanel>summary{color:var(--accent)}
-#wnCloudPanel>summary{cursor:pointer}
+#wnPublic strong{color:var(--accent)}
+#matrix .wn-top>*{border-top:4px solid #58798c}
 #wnPublic,#wnNotes{background:#102333}
 #matrix .wn-top th{color:var(--accent);white-space:normal;line-height:1.35}
 #matrix .wn-top th small{display:block;font-size:.71rem}

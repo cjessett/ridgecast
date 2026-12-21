@@ -35,7 +35,7 @@ bash automation/setup.sh personal-surface
 bash automation/setup.sh personal-profiles
 ```
 
-The first execution must succeed before a new schedule is created. For browser sync follow step 3 below with a separate **Web application** client. The desktop grant stays on the server. It never belongs in the browser. On changing modes, pause existing schedules before redeploying, then resume after the test.
+The first execution must succeed before a new schedule is created. For the public thermal top row, follow the public soaring estimates setup below. The desktop grant stays on the server. It never belongs in the browser. On changing modes, pause existing schedules before redeploying, then resume after the test.
 
 Repeat authorization if revoked or expired. The worker reads the latest secret version at startup. Retire old versions in Secret Manager. To stop, pause the schedule, revoke the dedicated app in Google Account connections, and remove the secret and worker permission. Secret Manager usage may incur costs.
 
@@ -67,14 +67,6 @@ bash automation/setup.sh profiles
 ```
 
 The script builds the container with Docker in Cloud Shell and uploads it to a dedicated Artifact Registry repository. It grants access to one private output bucket and gives the scheduler permission to invoke the job. Profiles also require the worker's Service Usage Consumer role. Run history appears under [Cloud Run jobs](https://console.cloud.google.com/run/jobs). Check that the first execution succeeded. The script creates the schedule only after this check. If changing mode on an existing deployment, pause its schedule first and resume it after testing.
-
-## 3. Connect the browser
-
-In [Google Auth Platform](https://console.cloud.google.com/auth/clients), configure your consent screen, add your account as a test user if using external testing, and enable the Cloud Storage read-only scope `https://www.googleapis.com/auth/devstorage.read_only`. Create a **Web application** client with the authorized JavaScript origin `https://cjessett.github.io`. Only the client ID is needed. Keep client secrets out of the browser and repository.
-
-Open [Forecast](https://cjessett.github.io/ridgecast/#forecast), expand Private forecast options and then Private Google Cloud sync. Enter the project ID and web client ID. Sign in with an account that can read the output bucket. The read-only scope covers all Cloud Storage data accessible to the signed-in account. To minimize access, use a separate viewer account with only Storage Object Viewer on this bucket. Use the file import option if you prefer not to grant this scope.
-
-During a signed-in session the Forecast tab checks the small private file on load and refresh, including the existing 20-minute refresh while visible. The browser saves public IDs locally and the forecast in session storage. Access tokens live only in memory. Sign in again after a page reload or token expiry. Disconnect clears the local settings and forecast. To revoke consent use [Google Account connections](https://myaccount.google.com/connections). Cloud scheduling continues independently.
 
 ## Usage and shutdown
 
