@@ -57,7 +57,7 @@ export function weatherURL(site,model,basic=false,thermal=true){
  const extra=['weather_code','precipitation_probability','cloud_cover','is_day']
  const aloft=levels.flatMap(p=>['wind_speed','wind_direction','geopotential_height'].map(k=>k+'_'+p+'hPa'))
  const sounding=thermal&&model!=='blend'&&!basic?['dew_point_2m',...profileLevels.flatMap(p=>['temperature_'+p+'hPa',...(!levels.includes(p)?['geopotential_height_'+p+'hPa']:[])])]:[]
- const hourly=['temperature_2m','wind_gusts_10m',...sounding,'wind_speed_10m','wind_direction_10m',...(model==='blend'?extra:[]),...(!basic?aloft:[])]
+ const hourly=[...(model==='HRRR'&&thermal&&!basic?['boundary_layer_height']:[]),'temperature_2m','wind_gusts_10m',...sounding,'wind_speed_10m','wind_direction_10m',...(model==='blend'?extra:[]),...(!basic?aloft:[])]
  const q=new URLSearchParams({latitude:points.map(p=>p[0]).join(','),longitude:points.map(p=>p[1]).join(','),elevation:points.map((p,i)=>p===site.town.loc?site.town.meters:i?(site.feet>6000?936:100):Math.round(site.feet*.3048)).join(','),timezone:zone,temperature_unit:'fahrenheit',wind_speed_unit:'mph',forecast_days:({RRFS:5,HRRR:3})[model]||7,models:MODELS[model],hourly:hourly.join(',')})
  if(model==='blend')q.set('daily','temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,sunrise,sunset')
  return 'https://api.open-meteo.com/v1/forecast?'+q
@@ -95,7 +95,8 @@ export function normalize(data,site){
      return windAt(column,ft)
    })
    const top=h.dew_point_2m?thermalTop(base.elevation,v('temperature_2m'),v('dew_point_2m'),profileLevels.map(p=>[v('geopotential_height_'+p+'hPa'),v('temperature_'+p+'hPa')])):null
-   return {time,top,winds:[valid(v('wind_speed_10m'))?[v('wind_speed_10m'),v('wind_direction_10m')]:null,...winds],temp:v('temperature_2m'),townTemp:th?.time[i]===time?th.temperature_2m?.[i]:null,code:v('weather_code'),rain:v('precipitation_probability'),cloud:v('cloud_cover'),gust:v('wind_gusts_10m'),day:v('is_day')}
+   const depth=v('boundary_layer_height')
+   return {time,top,blDepth:valid(depth)&&depth>=0?Math.round(depth/.3048):null,winds:[valid(v('wind_speed_10m'))?[v('wind_speed_10m'),v('wind_direction_10m')]:null,...winds],temp:v('temperature_2m'),townTemp:th?.time[i]===time?th.temperature_2m?.[i]:null,code:v('weather_code'),rain:v('precipitation_probability'),cloud:v('cloud_cover'),gust:v('wind_gusts_10m'),day:v('is_day')}
  })
  const days=d?.time.map((date,i)=>({date,townHi:td?.time[i]===date?td.temperature_2m_max?.[i]:null,townLo:td?.time[i]===date?td.temperature_2m_min?.[i]:null,hi:d.temperature_2m_max[i],lo:d.temperature_2m_min[i],code:d.weather_code[i],rain:d.precipitation_probability_max?.[i],rise:d.sunrise?.[i],set:d.sunset?.[i]}))
  return {days,rows,at:Date.now()}

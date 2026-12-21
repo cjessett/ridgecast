@@ -461,3 +461,6 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
 #matrix :is(.wn-top,.wn-strength) th small{display:block;font-size:.71rem}
 #wnNotes{padding-block:0}
 .model-tools .paging[hidden],label.group[hidden],.legend[hidden]{display:none}
+#matrix .bl-depth th{white-space:normal;line-height:1.35}
+#matrix .bl-depth small{display:block}
+#matrix .bl-depth td{background:#142939}

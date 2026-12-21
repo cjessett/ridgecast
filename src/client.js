@@ -273,6 +273,11 @@ function compareRows(){
  $('#wnNotes').hidden=!soaring
  const wnPoints=forecastDates.flatMap(d=>periods.map(h=>atTime(soaring,d,h)))
  const source=site.lift?.name??site.peak,feet=site.lift?.feet??site.feet
+ const localRow='<tr class="bl-depth"><th scope="row">HRRR · BL depth<small>ft AGL</small></th>'+
+  forecastDates.flatMap(d=>periods.map(h=>{
+   const depth=atTime(forecasts.HRRR,d,h)?.blDepth
+   return `<td title="HRRR boundary layer depth above model terrain">${valid(depth)?(Math.round(depth/100)*100).toLocaleString('en-US'):('HRRR' in forecasts?'—':'…')}</td>`
+  })).join('')+'</tr>'
  const thermalRow=`<tr class="wn-header"><th colspan="${wnPoints.length+1}"><span>WeatherNext 3</span></th></tr>`+
   '<tr class="wn-top"><th scope="row">Top of usable lift<small>ft MSL</small></th>'+
   wnPoints.map(m=>{
@@ -303,7 +308,7 @@ function compareRows(){
     const degrees=k==='direction'&&valid(m.direction)?' · from '+num(m.direction,'°'):''
     return `<td class="${tint(k,m)}" title="${n}${tip}${degrees}">${metricValue(k,m)}</td>`
   }).join('')+'</tr>').join('')
-  return `<tbody><tr class="date-strip"><th scope="rowgroup">${n}</th>${days}</tr><tr class="times"><th>Time · PT</th>${hours}</tr>${info}${thermalRow}</tbody>`
+  return `<tbody><tr class="date-strip"><th scope="rowgroup">${n}</th>${days}</tr><tr class="times"><th>Time · PT</th>${hours}</tr>${info}${localRow}${thermalRow}</tbody>`
  }).join('')
  const missing=modelNames.filter(n=>forecasts[n]===null)
  $('#missing').innerHTML=missing.length?failed(missing.join(', ')+' unavailable.'):''
@@ -330,6 +335,7 @@ function models(rev){
  <details class="method"><summary>Data sources and calculations</summary>
  <p>${external('https://open-meteo.com/en/docs','Open-Meteo')} provides the best-match forecast for Overview and Hourly. This view compares NOAA RRFS and HRRR over the continental US, ECMWF IFS 0.25° and global GFS. Each model has its own forecast window.</p>
  <p>WeatherNext 3 uses the latest complete 15-day cycle available at the scheduled update. Hourly surface data uses 0.1° ensemble means at the nearest grid points, without a launch elevation correction. The 0.25° upper-air forecast averages 64 members and interpolates six-hour profiles to local times. The two lift estimates use that mean profile. The terrain and vertical resolution limit local accuracy. Check observations and official forecasts.</p>
+ <p>HRRR · BL depth shows the modeled boundary layer depth in feet above model terrain at the launch grid point. Compare 9 AM with noon to see morning growth. This separate short-range reference can include mechanical mixing and does not establish a usable climb height. Dashes indicate missing coverage. WeatherNext estimates remain independent.</p>
  <p>Wind altitude controls speed and direction. Surface winds and gusts are at 10 m above ground. Gusts cover the preceding hour. Temperature is at 2 m above ground. Winds aloft use interpolated pressure-level wind vectors and heights.</p>
  <p>Each median uses the available models for that time and measurement. Directions account for north wraparound. VRB indicates no common directional semicircle or missing direction.</p>
  <p>The other models’ thermal tops use the hourly air temperature at ${site.peak} and a dry lapse rate of 9.8°C/km. The estimate ends where the rising air cools to the model’s ambient temperature or reaches its estimated condensation level, whichever comes first.</p>

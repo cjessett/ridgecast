@@ -109,3 +109,11 @@ test('Pine LZ uses 4000 ft independently of the valley wind point',()=>{
   assert.equal(q.get('elevation'),'2134,936,1219.2')
  }
 })
+
+test('HRRR depth uses AGL feet, preserves zero and leaves missing levels blank',()=>{
+ for(const model of ['HRRR','ECMWF','RRFS','GFS']){
+  assert.equal(weatherURL(SITES.sb,model).includes('boundary_layer_height'),model==='HRRR')
+ }
+ const base={elevation:1200,hourly:{time:['a','b','c','d'],boundary_layer_height:[609.6,0,null,-9999]}}
+ assert.deepEqual(normalize(base,SITES.sb).rows.map(r=>r.blDepth),[2000,0,null,null])
+})

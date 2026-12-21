@@ -81,3 +81,24 @@ python scripts/weathernext.py
 Only add `--billing-project PROJECT_ID` to opt into paid reads. For offline verification run `python -m unittest discover -s test -p test_weathernext.py`. When editing the exporter, keep the notebook definition cell in sync with the Python source above its CLI entry point.
 
 For automatic updates using a private bucket, see [scheduled WeatherNext setup](automation/README.md).
+
+### Local lift comparison
+
+The HRRR boundary layer row uses Open-Meteo boundary_layer_height in metres, converted to feet above model terrain and rounded to hundreds. It stays separate from the model medians and WeatherNext. Mixing depth can include mechanical mixing. Neither a climb ceiling nor a flight decision follows from this value alone.
+
+Run the replay from the repository root with Python 3.12 and Node 22+. Keep the EJ CSV outside the repository. The script reads daily flight maxima locally and requests weather by date. It never uploads the CSV or stores raw WeatherNext data.
+
+```sh
+bash scripts/replay.sh ~/Downloads/EJ.csv
+```
+
+The default uses public [HRRR Zarr](https://mesowest.utah.edu/html/hrrr/) data at grid index (226, 462) near Skyport. It evaluates noon depth, noon minus 9 AM depth and the highest of 9 AM, noon and 3 PM. The 12 UTC cycle is used in both winter and summer. The archive and live rolling forecast may select different cycles. Days with missing HRRR samples are excluded. Scores measure how well a metric ranks flights reaching 5,000 ft MSL or a logged maximum lift of 4 m/s. AUC of 0.5 is chance. These are exploratory comparisons on days flown. The CSV cannot establish sustained core strength or a local ceiling. The 2025 onward split was previously inspected and is not an untouched test set.
+
+For the optional private comparison, authenticate locally with the approved personal Google account using Application Default Credentials. Cloud Run's grant does not automatically authenticate a laptop. The following command opts into **Requester Pays** ensemble reads. Limit counts attempted dates, not bytes or dollars. Start with one date to test access. Increase the limit only after checking billing. No Google archive reads are scheduled.
+
+```sh
+gcloud auth application-default login
+bash scripts/replay.sh ~/Downloads/EJ.csv --billing-project wn3-forecast-518402 --limit 1
+```
+
+The private comparison uses the canonical WeatherNext stores from 2024 onward. It compares the current noon estimates with a candidate substituting HRRR depth for dry parcel rise, holding sunlight, source elevation, core profile and sink fixed. The candidate deliberately tests depth alone and may extend above condensation. It is never served to pilots. Only complete matched days enter the comparison. One date cannot produce a meaningful AUC. Check scores on both time periods and collect independent IGC climbs before considering production changes.
