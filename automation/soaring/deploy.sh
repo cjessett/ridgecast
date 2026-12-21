@@ -8,8 +8,9 @@ name=ridgecast-soaring
 bucket="$project-ridgecast-wn3"
 reader="$name@$project.iam.gserviceaccount.com"
 [[ "$(gcloud config get-value project)" == "$project" ]] || { echo "Select project $project first."; exit 1; }
-gcloud storage objects describe "gs://$bucket/ridgecast-wn3.json" --format='value(metadata.mode)' | grep -qx profiles ||
-  { echo 'No saved profile forecast yet. Check the Cloud Run job.'; exit 1; }
+# Inspect the saved export directly. CLI metadata names depend on the output format.
+# Do not write the private snapshot into the Docker context or print it.
+gcloud storage cat "gs://$bucket/ridgecast-wn3.json" --project="$project" | python3 check_snapshot.py
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 cp Dockerfile package.json package-lock.json derived.js server.js ../../src/weather.js "$dir/"
