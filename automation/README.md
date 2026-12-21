@@ -2,6 +2,39 @@
 
 One private Google Cloud Run job updates a single forecast for all three sites. GitHub Pages never receives the export. Use this only for your approved private use under [Google’s terms](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf).
 
+## Personal account setup
+
+Use this route if your personal Google account already has WeatherNext access. Skip steps 1 and 2 below. Cloud Run still has a worker identity for writing the private result. It uses your OAuth grant only for reading the source. The scope permits reading **all** Cloud Storage data available to your account. Use a dedicated project where you trust everyone able to access the secret, deploy code or impersonate the worker. Never send the JSON files, authorization code or token to anyone.
+
+1. Select the dedicated billing-enabled project in [Cloud Shell](https://shell.cloud.google.com/). In the current Ridgecast checkout, run the following commands.
+
+```sh
+git pull --ff-only
+gcloud config get-value project
+bash automation/setup.sh prepare-personal
+```
+
+2. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), set up the consent screen, add the Cloud Storage read-only scope and create a **Desktop app** OAuth client solely for this reader. Use your approved Google account as a test user while testing. External apps in Testing normally have a seven-day refresh token lifetime for this scope. For unattended use, switch the audience to In production subject to Google's requirements, then authorize again. This status does not publish your data. See [Google OAuth token expiration](https://developers.google.com/identity/protocols/oauth2#expiration).
+3. Download the client JSON, rename it to `wn-desktop.json` and upload it to your Cloud Shell home directory outside the checkout. Run the command below. Confirm the project ID and sign in with the approved account. Follow the Google CLI prompt privately. The script isolates the login, writes the resulting grant to a new version in Secret Manager and removes its temporary configuration. Remove the uploaded client file from Cloud Shell afterward.
+
+```sh
+bash automation/authorize.sh ~/wn-desktop.json --no-launch-browser
+```
+
+If your browser cannot finish the remote flow, run the same script without `--no-launch-browser` on your Mac with the Google Cloud CLI installed, signed in and set to that same project. Use the local path to the downloaded desktop JSON. This is a one-time setup, and your Mac can be offline afterward.
+
+4. Back in Cloud Shell choose **one** command. The surface option avoids paid profile reads. The profiles option adds winds aloft and estimated thermal tops and requires your personal account to have `serviceusage.services.use` on the billing-enabled project. Charges are possible.
+
+```sh
+bash automation/setup.sh personal-surface
+# Or, to opt into Requester Pays
+bash automation/setup.sh personal-profiles
+```
+
+The first execution must succeed before a new schedule is created. For browser sync follow step 3 below with a separate **Web application** client. The desktop grant stays on the server. It never belongs in the browser. On changing modes, pause existing schedules before redeploying, then resume after the test.
+
+Repeat authorization if revoked or expired. The worker reads the latest secret version at startup. Retire old versions in Secret Manager. To stop, pause the schedule, revoke the dedicated app in Google Account connections, and remove the secret and worker permission. Secret Manager usage may incur costs.
+
 ## 1. Create the automation identity
 
 Create a [dedicated Google Cloud project](https://console.cloud.google.com/projectcreate), enable billing and select that project in [Cloud Shell](https://shell.cloud.google.com/). Use an account permitted to administer this project. Check the selected project before running the script.

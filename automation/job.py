@@ -54,10 +54,25 @@ def refresh(session, provider, bucket, project, now):
     return f"Saved {mode} run {data['init']}"
 
 
+def source_credentials(worker, path):
+    if not path:
+        return worker
+    # The output session always uses the worker. Only the source sees the grant.
+    from google.oauth2.credentials import Credentials
+    with open(path, encoding="utf8") as stream:
+        info = json.load(stream)
+    if info.get("type") != "authorized_user":
+        raise ValueError("Expected a personal OAuth grant")
+    return Credentials.from_authorized_user_info(
+        {k: info[k] for k in ("client_id", "client_secret", "refresh_token")},
+        scopes=["https://www.googleapis.com/auth/devstorage.read_only"])
+
+
 if __name__ == "__main__":
     import google.auth
     from google.auth.transport.requests import AuthorizedSession
     from obstore.auth.google import GoogleCredentialProvider
     creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
-    print(refresh(AuthorizedSession(creds), GoogleCredentialProvider(credentials=creds),
+    source = source_credentials(creds, os.environ.get("WN_USER_GRANT"))
+    print(refresh(AuthorizedSession(creds), GoogleCredentialProvider(credentials=source),
                   os.environ["OUTPUT_BUCKET"], os.environ.get("PROFILE_PROJECT"), datetime.now(timezone.utc)))

@@ -10,3 +10,7 @@ __pycache__/
 .flights/
 
 ridgecast-wn3*.json
+
+wn-desktop.json
+client_secret*.json
+application_default_credentials.json

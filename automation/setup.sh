@@ -13,17 +13,25 @@ job=(--project="$project" --region="$region")
 timer=(--project="$project" --location="$region")
 echo "Using $project in $region"
 case "${1:-}" in
- prepare)
+ prepare|prepare-personal)
   gcloud services enable iam.googleapis.com run.googleapis.com artifactregistry.googleapis.com cloudscheduler.googleapis.com storage.googleapis.com serviceusage.googleapis.com --project="$project"
   for id in "$name" ridgecast-timer; do
     gcloud iam service-accounts describe "$id@$project.iam.gserviceaccount.com" --project="$project" >/dev/null 2>&1 ||
       gcloud iam service-accounts create "$id" --project="$project"
   done
+  if [[ "$1" == prepare-personal ]]; then
+    gcloud services enable secretmanager.googleapis.com --project="$project"
+    gcloud secrets describe ridgecast-weather-reader --project="$project" >/dev/null 2>&1 ||
+      gcloud secrets create ridgecast-weather-reader --project="$project" --replication-policy=user-managed --locations="$region"
+    gcloud secrets add-iam-policy-binding ridgecast-weather-reader --project="$project" --member="serviceAccount:$worker" --role=roles/secretmanager.secretAccessor >/dev/null
+    echo 'Use automation/authorize.sh with your dedicated desktop OAuth client. No service account approval required.'
+    exit 0
+  fi
   echo "Request WeatherNext access for $worker"
   echo 'https://docs.google.com/forms/d/e/1FAIpQLSeCf1JY8G78UDWzbm0ly9kJxfSjUIJT5WyMR_HiNqCm-IHIBg/viewform'
   echo 'No forecast job started. After approval, run setup.sh surface or setup.sh profiles.'
   ;;
- surface|profiles)
+ surface|profiles|personal-surface|personal-profiles)
   gcloud iam service-accounts describe "$worker" --project="$project" >/dev/null
   number=$(gcloud projects describe "$project" --format='value(projectNumber)')
   if ! gcloud storage buckets describe "gs://$bucket" >/dev/null 2>&1; then
@@ -38,9 +46,17 @@ assert b["iamConfiguration"]["uniformBucketLevelAccess"]["enabled"]
 ' "$number"
   gcloud storage buckets add-iam-policy-binding "gs://$bucket" --member="serviceAccount:$worker" --role=roles/storage.objectUser >/dev/null
   env="OUTPUT_BUCKET=$bucket"
-  if [[ "$1" == profiles ]]; then
+  secrets=(--clear-secrets)
+  if [[ "$1" == personal-* ]]; then
+    gcloud secrets versions describe latest --secret=ridgecast-weather-reader --project="$project" >/dev/null
+    env+=",WN_USER_GRANT=/secrets/reader/grant.json"
+    secrets=(--set-secrets=/secrets/reader/grant.json=ridgecast-weather-reader:latest)
+  fi
+  if [[ "$1" == *profiles ]]; then
     echo 'Enabling Requester Pays for pressure profiles. Free allowances are shared and overages are possible.'
-    gcloud projects add-iam-policy-binding "$project" --member="serviceAccount:$worker" --role=roles/serviceusage.serviceUsageConsumer --condition=None >/dev/null
+    if [[ "$1" == profiles ]]; then
+      gcloud projects add-iam-policy-binding "$project" --member="serviceAccount:$worker" --role=roles/serviceusage.serviceUsageConsumer --condition=None >/dev/null
+    fi
     env+=",PROFILE_PROJECT=$project"
   fi
   repo="$region-docker.pkg.dev/$project/$name"
@@ -56,7 +72,7 @@ assert b["iamConfiguration"]["uniformBucketLevelAccess"]["enabled"]
     docker build -t "$image" "$dir"
     docker push "$image"
   fi
-  gcloud run jobs deploy "$name" "${job[@]}" --image="$image" --service-account="$worker" --set-env-vars="$env" --cpu=1 --memory=2Gi --tasks=1 --parallelism=1 --task-timeout=600s --max-retries=0 --quiet
+  gcloud run jobs deploy "$name" "${job[@]}" --image="$image" --service-account="$worker" --set-env-vars="$env" "${secrets[@]}" --cpu=1 --memory=2Gi --tasks=1 --parallelism=1 --task-timeout=600s --max-retries=0 --quiet
   gcloud run jobs execute "$name" "${job[@]}" --wait
   gcloud run jobs add-iam-policy-binding "$name" "${job[@]}" --member="serviceAccount:$scheduler" --role=roles/run.invoker >/dev/null
   verb=create
@@ -65,5 +81,5 @@ assert b["iamConfiguration"]["uniformBucketLevelAccess"]["enabled"]
   echo "Private forecast ready in $bucket. Connect project $project from the Forecast tab."
   ;;
  pause|resume) gcloud scheduler jobs "$1" "$name" "${timer[@]}" ;;
- *) echo 'Choose prepare, surface, profiles, pause or resume.'; exit 2 ;;
+ *) echo 'Choose prepare, prepare-personal, surface, profiles, personal-surface, personal-profiles, pause or resume.'; exit 2 ;;
 esac

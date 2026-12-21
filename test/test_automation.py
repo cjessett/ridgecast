@@ -59,3 +59,15 @@ class AutomationTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.refresh('test-project')
         self.session.post.assert_not_called()
+
+    def test_reader_grant_is_separate_and_read_only(self):
+        from tempfile import NamedTemporaryFile
+        worker = object()
+        self.assertIs(job.source_credentials(worker, None), worker)
+        with NamedTemporaryFile(mode='w') as f:
+            json.dump(dict(type="authorized_user",client_id="example",client_secret="dummy",
+                           refresh_token="fixture"),f)
+            f.flush()
+            reader = job.source_credentials(worker, f.name)
+            self.assertIsNot(reader, worker)
+            self.assertEqual(reader.scopes,["https://www.googleapis.com/auth/devstorage.read_only"])
