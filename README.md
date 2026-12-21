@@ -105,7 +105,7 @@ The private comparison uses the canonical WeatherNext stores from 2024 onward. I
 
 ### Experimental parcel comparison
 
-Forecast → WeatherNext 3 → Parcel test changes the WeatherNext estimate and its contribution to the median. An asterisk marks fallback to the standard estimate when matching parcel data is unavailable. HRRR and RRFS always use their own parcel profiles.
+The forecast table uses the standard WeatherNext 3 estimate. HRRR and RRFS use their independent parcel calculations.
 
 [Windy’s article](https://www.windy.com/articles/43897) motivates the experiment. The implementation is independent. It uses a dry entraining plume with potential temperature and specific humidity mixed toward the surrounding sounding. Height increments are at most 10 m. Interpolation cannot resolve inversions missing from the original sounding. Each step integrates virtual-temperature buoyancy minus drag against vertical kinetic energy. Once climb exceeds 1.2 m/s, the first downward crossing ends usable lift. Saturation ends dry ascent. A stopped parcel cannot restart higher up. An unresolved upper crossing is missing. Peak speed is gross vertical air speed. CCL, convective temperature and bulk vector shear are diagnostics only. There is no calibrated shear penalty or in-cloud climb forecast.
 

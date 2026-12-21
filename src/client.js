@@ -234,7 +234,6 @@ function tint(k,m){
  if(k==='temp'||k==='townTemp')return v<50?'cool':v<70?'mild':'warm'
  return v<5?'light':v<12?'breeze':v<20?'brisk':'fast'
 }
-let liftMode='standard',parcelWN=null,parcelPending=false,liftRequest=0
 const regionalModels=['HRRR','RRFS']
 let regional={},wnLoading=false
 async function loadRegional(model,rev){
@@ -246,20 +245,6 @@ async function loadRegional(model,rev){
  }))
  if(rev!==revision)return
  regional[model]=profiles
- compareRows()
-}
-async function requestParcels(rev){
- const request=++liftRequest
- parcelWN=null
- parcelPending=liftMode==='parcel'
- compareRows()
- if(!parcelPending)return
- const remote=await json('https://ridgecast-soaring-674737654808.us-east1.run.app/parcel.json').catch(()=>null)
- if(revision!==rev||request!==liftRequest)return
- parcelPending=false
- const rows=remote?.sites?.[key]
- if(valid(remote?.init)&&Array.isArray(rows)&&rows.length<=21&&rows.every(r=>typeof r?.time==='string'&&
-   [r.tol,r.strength].every(v=>v===null||valid(v)&&v>=0)))parcelWN={init:remote.init,rows}
  compareRows()
 }
 let soaring=null,soaringStatus=''
@@ -308,17 +293,9 @@ function compareRows(){
    ...atTime(profile,d,h),feet
   }))))
  }
- const wnPoints=wnLoading||parcelPending?null:slots.map(([d,h])=>{
-  const base=atTime(soaring,d,h)
-  const parcel=soaring&&parcelWN?.init===soaring.init?atTime(parcelWN,d,h):null
-  const useParcel=valid(parcel?.tol)&&valid(parcel?.strength)
-  return {...(useParcel?parcel:base),feet,baseline:liftMode==='parcel'&&!useParcel&&!!base}
- })
+ const wnPoints=wnLoading?null:slots.map(([d,h])=>({...atTime(soaring,d,h),feet}))
  const medianPoints=wnPoints&&regionalModels.every(m=>pointsByModel[m])?
   wnPoints.map((wn,i)=>aggregateLift([wn,...regionalModels.map(m=>pointsByModel[m][i])],true)):null
- const areas=regionalPoints(key).map(id=>extraLiftSites[id]?.name??source).join(', ')
- $('#parcelStatus').textContent='HRRR and RRFS · '+areas+'. WeatherNext 3 · '+source+'. '+
-  (wnPoints?.some(m=>m.baseline)?'An asterisk marks a standard estimate where the parcel test is unavailable.':'')
  const liftRows=(data,name)=>[['tol','Top of usable lift','ft MSL'],['strength','Thermal strength','Peak · m/s gross']].map(([k,label,unit])=>{
   const top=k==='tol'
   const cells=slots.map((_,i)=>{
@@ -330,7 +307,7 @@ function compareRows(){
    const detail=count?count+(name==='Median'?' model':' point')+(count===1?'':'s'):source
    const tip=name+' · '+detail+' · '+(top?'Top of usable lift':'Thermal strength')+' · '+value+' '+unit
    const color=m.tol>0?(top&&m.tol>=m.feet+2000?'high-lift':'low-lift'):''
-   return `<td class="${color}" title="${tip}" aria-label="${tip}">${value}${m.baseline?'*':''}</td>`
+   return `<td class="${color}" title="${tip}" aria-label="${tip}">${value}</td>`
   }).join('')
   return `<tr class="${top?'wn-top':'wn-strength'}"><th scope="row">${label}<small>${unit}</small></th>${cells}</tr>`
  }).join('')
@@ -375,17 +352,13 @@ function models(rev){
  const options=['Median',...modelNames,'All models'].map(n=>`<button data-model="${n}" aria-pressed="${modelView===n}">${n}</button>`).join('')
  $('#view').innerHTML=`<section class="panel">${titlebar('forecast','Model comparison',select)}
  <div class="model-tools"><div class="switch" role="group" aria-label="Forecast model">${options}</div>${arrows('forecastDays')}</div>
- <div class="lift-method"><label>WeatherNext 3 <select class="pill" id="liftMode">
- <option value="standard">Standard</option><option value="parcel">Parcel test · ${site.lift?.name??site.peak}</option>
- </select></label>
- <small id="parcelStatus" role="status" hidden></small></div>
  <div class="scroll day-scroll" id="forecastDays" tabindex="0" role="region" aria-label="Seven-day model forecast"><table id="matrix" aria-label="Forecast by day and time"></table></div>${legend()}
  <div id="wnPublic" class="hint" role="status"></div>
  <div id="wnNotes" class="hint" hidden>
  Each regional model averages available points separately for each measurement. The lift median uses HRRR, RRFS and WeatherNext 3 once each where available. Weak counts as zero rise above the source. Weak means the estimated updraft never exceeds 1.2 m/s sink. Strength is peak rising air before sink.
  <details class="method"><summary>Lift calculation and attribution</summary>
- <p>Parcel test follows rising air through the temperature and moisture profile. It mixes in surrounding air and carries momentum through thin stable layers. Dry lift stops at saturation or the first loss of usable climb. Coarse profiles can miss inversions. The test keeps the same 1.2 m/s sink rate. HRRR and RRFS tests use the selected model alone. Dashes indicate missing or unresolved periods.</p>
- <p>In Standard mode, top of usable lift is where the modeled thermal core weakens to 1.2 m/s. We apply that threshold before rounding. WN3 uses the lower of neutral buoyancy and estimated condensation. We assume 25% of the previous hour’s incoming sunlight becomes sensible heat and use a simplified ${external('https://ntrs.nasa.gov/citations/20060004052','Allen updraft profile')}. These estimates are uncalibrated.</p>
+ <p>HRRR and RRFS each follow rising air through the temperature and moisture profile. Each model mixes in surrounding air and carries momentum through thin stable layers. Dry lift stops at saturation or the first loss of usable climb. Coarse profiles can miss inversions.</p>
+ <p>Top of usable lift is where the modeled thermal core weakens to 1.2 m/s. We apply that threshold before rounding. WN3 uses the lower of neutral buoyancy and estimated condensation. We assume 25% of the previous hour’s incoming sunlight becomes sensible heat and use a simplified ${external('https://ntrs.nasa.gov/citations/20060004052','Allen updraft profile')}. These estimates are uncalibrated.</p>
  ${key==='sb'?'<p>Skyport and La Cumbre share the same model grid points. We use Skyport’s elevation for the front slopes. The model cannot resolve individual sunny slopes or the marine layer at launch.</p>':''}
  <p>Source · Google Cloud Storage · © 2024-6 Google LLC. Ridgecast uses Google’s experimental machine-learning forecasts under the ${external('https://storage.googleapis.com/weathernext-public/terms-of-use.pdf','WeatherNext licence terms')}. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</p>
  <p>Approximate IP location uses ${external('https://www.nro.net/','NRO')} statistics under CC BY 4.0.</p></details></div>
@@ -398,9 +371,8 @@ function models(rev){
  <p>Unavailable profiles are excluded. Top of usable lift is rounded down to the nearest 100 ft. Local heating, moisture, wind and terrain can change actual lift.</p></details></div></section>
  <section class="panel">${titlebar('plane','Forecast tools')}<div class="tool-links">${external('https://getupdraft.app/overview','Updraft')}${external('https://www.windy.com/?'+site.loc.join(',')+',10','Windy')}${external('https://ai-weather-guy.com/','AI Weather Guy')}</div></section>`
  for(const model of regionalModels)loadRegional(model,rev)
- $('#liftMode').value=liftMode
  loadSoaring(rev)
- requestParcels(rev)
+ compareRows()
  bindSlider('forecastDays')
  for(const n of modelNames)load('weather',n).catch(()=>null).then(data=>{
   if(revision!==rev)return
@@ -899,7 +871,6 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#choices').hidden){menu(false);$('#sites').focus()}})
 document.addEventListener('change',e=>{
- if(e.target.id==='liftMode'){liftMode=e.target.value;requestParcels(revision)}
  if(e.target.id==='heatMetric'){heatMetric=e.target.value;paintHeat()}
  if(e.target.id==='heatMonth'){heatMonth=e.target.value;paintHeat()}
  if(e.target.id==='historyDate')selectHistory(e.target.value)

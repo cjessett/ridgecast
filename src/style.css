@@ -465,7 +465,3 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
 #matrix :is(.wn-top,.wn-strength) .lift-split{background:#392e21;color:#ffdc9d}
 #matrix :is(.wn-top,.wn-strength) .lift-split small{color:#ffdc9d}
 #matrix :is(.wn-top,.wn-strength) .lift-split small:first-child{margin-top:0;font-weight:700}
-.lift-method{padding:8px 16px 12px;font-size:.82rem;color:var(--soft)}
-.lift-method label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.lift-method small:not([hidden]){display:block;font-size:.8rem;line-height:1.5;margin-top:8px}
-.lift-method select{max-width:100%}

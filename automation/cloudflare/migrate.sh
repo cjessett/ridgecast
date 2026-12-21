@@ -50,7 +50,7 @@ from pathlib import Path
 p=Path("src/client.js")
 s=p.read_text()
 old="https://ridgecast-soaring-674737654808.us-east1.run.app"
-if s.count(old)!=2:raise SystemExit("Unexpected Ridgecast client version")
+if s.count(old)!=1:raise SystemExit("Unexpected Ridgecast client version")
 p.write_text(s.replace(old,"https://ridgecast-worker.cjessett.workers.dev").replace("Approximate IP location uses ${external('https://www.nro.net/','NRO')} statistics under CC BY 4.0.","Cloudflare checks country availability before serving cached estimates."))
 PY
   git commit --only -m 'Serve verified WeatherNext feeds from Cloudflare KV' -- src/client.js
