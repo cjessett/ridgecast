@@ -326,7 +326,7 @@ function compareRows(){
    if(!data)return '<td aria-label="Loading">…</td>'
    const m=data[i]
    if(!valid(m[k]))return '<td>—</td>'
-   const value=top?(m.tol===0?'Weak':Math.round(m.tol).toLocaleString('en-US')):m.strength.toFixed(1)
+   const value=top?(m.tol===0?'Weak':(Math.floor(m.tol/100)*100).toLocaleString('en-US')):m.strength.toFixed(1)
    const count=m.counts?.[k]
    const detail=count?count+(name==='Median'?' model':' point')+(count===1?'':'s'):source
    const tip=name+' · '+detail+' · '+(top?'Top of usable lift':'Thermal strength')+' · '+value+' '+unit
