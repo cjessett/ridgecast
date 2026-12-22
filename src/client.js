@@ -272,7 +272,7 @@ async function loadSoaring(rev){
  wnLoading=true
  soaringStatus='Loading WeatherNext 3 estimates…'
  try{
-  const response=await fetch('https://ridgecast-soaring-674737654808.us-east1.run.app/forecast.json',
+  const response=await fetch('https://ridgecast-worker.cjessett.workers.dev/forecast.json',
    {credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)})
   if(rev!==revision)return
   if(response.status===403){soaringStatus='WeatherNext 3 estimates are unavailable in this region.';return}
@@ -380,7 +380,7 @@ function models(rev){
  <p>Top of usable lift is where the modeled thermal core weakens to 1.2 m/s. We apply that threshold before rounding. WN3 uses the lower of neutral buoyancy and estimated condensation. We assume 25% of the previous hour’s incoming sunlight becomes sensible heat and use a simplified ${external('https://ntrs.nasa.gov/citations/20060004052','Allen updraft profile')}. These estimates are uncalibrated.</p>
  ${key==='sb'?'<p>Each of the four Open-Meteo models averages available lift estimates from Skyport, EJ Bowl and La Cumbre. WeatherNext 3 uses Skyport. Nearby points can share a model grid cell. The model cannot resolve individual sunny slopes or the marine layer at launch.</p>':''}
  <p>Source · Google Cloud Storage · © 2024-6 Google LLC. Ridgecast uses Google’s experimental machine-learning forecasts under the ${external('https://storage.googleapis.com/weathernext-public/terms-of-use.pdf','WeatherNext licence terms')}. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</p>
- <p>Approximate IP location uses ${external('https://www.nro.net/','NRO')} statistics under CC BY 4.0.</p></details></div>
+ <p>Cloudflare checks country availability before serving cached estimates.</p></details></div>
  <div id="missing"></div><div class="hint">A dash means no forecast at that time or level.
  <details class="method"><summary>Data sources and calculations</summary>
  <p>${external('https://open-meteo.com/en/docs','Open-Meteo')} provides the best-match forecast for Overview and Hourly. This view compares NOAA RRFS and HRRR over the continental US, ECMWF IFS 0.25° and global GFS. ECMWF and GFS cover up to 15 days. WeatherNext 3 lift estimates cover up to seven days. HRRR and RRFS have shorter forecast windows.</p>
