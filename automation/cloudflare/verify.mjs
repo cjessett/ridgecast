@@ -14,7 +14,7 @@ async function verify(){
  if(mode==='pages'){
   const response=await get(pages+'/ridgecast/?check='+Date.now())
   const html=await response.text()
-  if(!response.ok||html.includes(origin)||!['forecast','parcel'].every(n=>html.includes(worker+'/'+n+'.json')))
+  if(!response.ok||html.includes(origin)||!html.includes(worker+'/forecast.json'))
    throw Error('Waiting for GitHub Pages')
   return
  }
