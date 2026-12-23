@@ -467,3 +467,14 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
 #matrix :is(.wn-top,.wn-strength) .lift-split small:first-child{margin-top:0;font-weight:700}
 .hourly .sky-cloud tr>*{border-top:2px solid var(--line);color:var(--accent)}
 .hourly #skyport td{padding-block:8px;font-variant-numeric:tabular-nums}
+#xcDays .xc-band th:first-child{position:static;text-align:left;background:#16313e;color:var(--accent);font-size:.8rem;padding:6px 0!important;white-space:nowrap}
+#xcDays .xc-band details{position:sticky;left:0;width:min(94cqw,420px);padding-left:12px;white-space:normal}
+#xcDays .xc-band summary{cursor:pointer}
+#xcDays .xc-band details div{padding:8px 12px 5px 0;font-weight:400;line-height:1.45;color:var(--text)}
+#xcDays .xc-row th{position:sticky;left:0;z-index:1;background:#132230}
+#xcDays .xc-row>*{font-size:.82rem;padding-block:7px;white-space:nowrap}
+#xcDays .xc-row th{text-align:left;font-weight:500}
+#xcDays .xc-row td{border-left:1px solid #435669;font-variant-numeric:tabular-nums;text-align:center}
+#xcDays .xc-row:last-child td{font-size:.76rem;letter-spacing:-.025em}
+#xcDays .xc-high{color:var(--accent)}
+#xcDays small{font-size:.72em;vertical-align:super}

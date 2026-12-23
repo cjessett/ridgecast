@@ -50,3 +50,21 @@ test('rate and geographic checks precede reads and cache misses never proxy',asy
  assert.equal((await send('/parcel.json')).status,429)
  assert.equal(count(),1)
 })
+test('XC feed accepts only fresh signed daily summaries for supported leads',async()=>{
+ const {send}=fixture()
+ const init=Date.now()-3600000,date=new Date(init).toISOString().slice(0,10)
+ const values={free100:80,triangle100:91,route:'mixed',launch:[625,715]}
+ const bundle={init,days:{[date]:values}}
+ const post=()=>send('/publish-xc','US',JSON.stringify(bundle))
+ assert.equal((await post()).status,200)
+ assert.deepEqual(await (await send('/xc.json')).json(),bundle)
+ assert.equal((await send('/xc.json','JP')).status,403)
+ values.inputs=[1,2]
+ assert.equal((await post()).status,422)
+ delete values.inputs
+ values.launch=[720,610]
+ assert.equal((await post()).status,422)
+ values.launch=null
+ values.free100=101
+ assert.equal((await post()).status,422)
+})

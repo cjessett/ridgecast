@@ -161,6 +161,34 @@ function slide(button){
  const target=(Math.round(el.scrollLeft/step)+Number(button.dataset.step))*step
  el.scrollTo({left:target,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
 }
+let xcFeed=null
+async function loadXC(rev){
+ if(key!=='sb')return
+ try{
+  const response=await fetch('https://ridgecast-worker.cjessett.workers.dev/xc.json',
+   {credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)})
+  if(!response.ok)throw Error()
+  const data=await response.json()
+  if(rev!==revision)return
+  xcFeed=data
+ }catch{if(rev!==revision)return;xcFeed=null}
+ const section=$('#xcDays')
+ if(section)section.outerHTML=xcRows(section.dataset.dates.split(','),Number(section.dataset.span))
+}
+function xcRows(dates,span){
+ if(key!=='sb')return ''
+ const fresh=Number.isSafeInteger(xcFeed?.init)&&xcFeed.init<=Date.now()&&Date.now()-xcFeed.init<86400000
+ const days=dates.map(d=>fresh?xcFeed.days?.[d]:null)
+ const pct=n=>Number.isInteger(n)&&n>=0&&n<=100?'<strong class="'+(n>=90?'xc-high':'')+'">'+n+'<small>'+([11,12,13].includes(n%100)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'))+'</small></strong>':'—'
+ const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
+ const row=(label,show)=>'<tr class="xc-row"><th scope="row">'+label+'</th>'+days.map(r=>'<td colspan="'+span+'">'+(r?show(r):'—')+'</td>').join('')+'</tr>'
+ const header='<tr class="xc-band"><th colspan="'+(1+dates.length*span)+'"><details><summary>XC potential · Experimental</summary><div>Ranks compare each day with historical forecasts at the same lead. Higher is better. These are percentiles, not chances of flying 100 km. Route lean reflects the top-scoring flight on comparable XC days. Launch estimates typical recorded takeoff times in Pacific time. Check current conditions before flying. Dashes indicate missing estimates.</div></details></th></tr>'
+ const rows=row('Triangle',r=>pct(r.triangle100))+row('Free flight',r=>pct(r.free100))+
+  row('Route lean',r=>r.route==='triangle'?'Triangle':r.route==='free'?'Free flight':'Mixed')+
+  row('Launch · PT',r=>Array.isArray(r.launch)&&r.launch.length===2&&r.launch.every(n=>Number.isInteger(n)&&n>=0&&n<1440)?r.launch.map(time).join('–'):'—')
+ return '<tbody id="xcDays" data-span="'+span+'" data-dates="'+dates.join(',')+'">'+(days.some(Boolean)?header+rows:'')+'</tbody>'
+}
+
 function week(data){
  const {days}=data
  const times=days.map(d=>atTime(data,d.date,hour))
@@ -170,7 +198,7 @@ function week(data){
   const [image,desc]=wx(d.code)
   return `<th><button data-detail="${i}" title="View hourly forecast">${'<strong>'+(d.date===dateKey()?'Today':new Date(d.date+'T12:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:zone}))+'</strong>'}<small>${new Date(d.date+'T12:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:zone})}</small>${image}<small>${desc}</small></button></th>`
  }).join('')
- return titlebar('calendar','7-day forecast',controls)+`<div class="scroll day-scroll" id="weekDays" tabindex="0" role="region" aria-label="Daily forecast"><table class="week" aria-label="Seven-day forecast including winds in ${unit}"><tbody><tr><th>Conditions</th>${header}</tr>${row(site.town.name+'<br>High / Low',d=>`<span class="temp">${num(d.townHi,'°')}<span class="lo">${num(d.townLo,'°')}</span></span>`)}${row('Rain chance',d=>`<span class="rain">${icon('rain',15)}${num(d.rain,'%')}</span>`)}${labels.map((name,j)=>row(name,(_,i)=>wind(times[i]?.winds[j]))).join('')}</tbody></table></div>`+legend()
+ return titlebar('calendar','7-day forecast',controls)+`<div class="scroll day-scroll" id="weekDays" tabindex="0" role="region" aria-label="Daily forecast"><table class="week" aria-label="Seven-day forecast including winds in ${unit}"><tbody><tr><th>Conditions</th>${header}</tr>${row(site.town.name+'<br>High / Low',d=>`<span class="temp">${num(d.townHi,'°')}<span class="lo">${num(d.townLo,'°')}</span></span>`)}${row('Rain chance',d=>`<span class="rain">${icon('rain',15)}${num(d.rain,'%')}</span>`)}${labels.map((name,j)=>row(name,(_,i)=>wind(times[i]?.winds[j]))).join('')}</tbody>${xcRows(days.map(d=>d.date),1)}</table></div>`+legend()
 }
 function loadSkyport(rev,rows){
  const url=skyportURL()
@@ -227,7 +255,7 @@ function overview(rev){
   $('#main').innerHTML=isWeek?week(d):hourly(d)
   stamp(d.at)
   if(!isWeek&&key==='sb')loadSkyport(rev,hoursForDay(d.rows,d.days[day].date,allHours))
-  if(isWeek)bindSlider("weekDays")
+  if(isWeek){bindSlider("weekDays");loadXC(rev)}
   if(!isWeek&&allHours){
     const active=$('#hours th.current')||$('#hours th:nth-child(10)')
     if(active)$('#hours').scrollLeft=active.offsetLeft-$('#hours th').offsetLeft-$('#hours th').offsetWidth-90
@@ -356,7 +384,7 @@ function compareRows(){
     const degrees=k==='direction'&&valid(m.direction)?' · from '+num(m.direction,'°'):''
     return `<td class="${tint(k,m)}" title="${n}${tip}${degrees}">${metricValue(k,m)}</td>`
   }).join('')+'</tr>').join('')
-  return `<tbody><tr class="date-strip"><th scope="rowgroup">${n}</th>${days}</tr><tr class="times"><th>Time · PT</th>${hours}</tr>${info}${thermalRow}</tbody>`
+  return `<tbody><tr class="date-strip"><th scope="rowgroup">${n}</th>${days}</tr><tr class="times"><th>Time · PT</th>${hours}</tr>${info}${thermalRow}</tbody>${isMedian?xcRows(forecastDates,periods.length):''}`
  }).join('')
  const missing=modelNames.filter(n=>forecasts[n]===null)
  $('#missing').innerHTML=missing.length?failed(missing.join(', ')+' unavailable.'):''
@@ -391,6 +419,7 @@ function models(rev){
  <section class="panel">${titlebar('plane','Forecast tools')}<div class="tool-links">${external('https://getupdraft.app/overview','Updraft')}${external('https://www.windy.com/?'+site.loc.join(',')+',10','Windy')}${external('https://ai-weather-guy.com/','AI Weather Guy')}</div></section>`
  for(const model of modelNames)loadLiftProfiles(model,rev)
  loadSoaring(rev)
+ loadXC(rev)
  compareRows()
  bindSlider('forecastDays')
  for(const n of modelNames)load('weather',n).catch(()=>null).then(data=>{
