@@ -183,17 +183,18 @@ function xcRows(dates,span){
  const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
  const row=(label,show)=>'<tr class="xc-row"><th scope="row">'+label+'</th>'+days.map(r=>'<td colspan="'+span+'">'+(r?show(r):'—')+'</td>').join('')+'</tr>'
  const header=`<tr class="xc-band"><th colspan="${1+dates.length*span}"><details><summary>XC potential · WN3 · Experimental <span>How to read</span></summary><div>
- <p><b>Best type</b> shows which flight type ranks higher for the day. Triangle includes out-and-returns, free triangles and FAI triangles. Free flight means one-way. E or W is the estimated downwind direction along the ridge. It appears only when at least 65% of ensemble members agree at 925 and 850 hPa at 11, 12 and 15 Pacific. If ranks tie, the top flights on similar days break the tie when there’s a clear preference.</p>
- <p><b>Percentile</b> compares the selected type’s score with past Santa Barbara forecasts for that type. A 90th percentile day ranks in the top 10%. It does not mean a 90% chance of flying 100 km.</p>
  <p><b>XC rating</b> describes potential for cross-country flying. Below the 50th percentile is Poor, 50th–74th is Marginal, 75th–79th is Good, and 80th or higher is Excellent. The rating does not assess launch safety.</p>
+ <p><b>Percentile</b> compares the selected type’s score with past Santa Barbara forecasts for that type. A 90th percentile day ranks in the top 10%. It does not mean a 90% chance of flying 100 km.</p>
+ <p><b>Best type</b> shows which flight type ranks higher for the day. Triangle includes out-and-returns, free triangles and FAI triangles. Free flight means one-way. E or W is the estimated downwind direction along the ridge. It appears only when at least 65% of ensemble members agree at 925 and 850 hPa at 11, 12 and 15 Pacific. If ranks tie, the top flights on similar days break the tie when there’s a clear preference.</p>
  <p><b>Earliest launch</b> is an early estimate in Pacific time. We use the early end of typical takeoff times on similar days. Pilots may have launched earlier or later. This time cannot tell you when lift starts or when it’s safe to launch.</p>
  <p><b>How it works</b> We compare WeatherNext 3 forecasts with October–May days in 2024–2026. We score conditions using how often similar days had a recorded flight worth at least 60 XC points. Where a dedicated model is unavailable, two adjacent models score the same day’s weather.</p>
  <p>A dash means the estimate is unavailable or there’s no clear preference. Check local conditions before flying.</p></div></details></th></tr>`
  const best=r=>r.triangle100>r.free100?'Triangle':r.free100>r.triangle100?'Free flight':
   r.route==='triangle'?'Triangle':r.route==='free'?'Free flight':'—'
  const type=r=>best(r)==='Free flight'&&['E','W'].includes(r.downwind)?'Free · '+r.downwind:best(r)
- const rows=row('Best type',type)+row('Percentile',r=>pct(Math.max(r.triangle100,r.free100)))+
-  row('XC rating',r=>['Poor','Marginal','Good','Excellent'][[50,75,80].filter(v=>Math.max(r.triangle100,r.free100)>=v).length])+
+ const rows=row('XC rating',r=>['Poor','Marginal','Good','Excellent'][[50,75,80].filter(v=>Math.max(r.triangle100,r.free100)>=v).length])+
+  row('Percentile',r=>pct(Math.max(r.triangle100,r.free100)))+
+  row('Best type',type)+
   row('Earliest<br>launch · PT',r=>Array.isArray(r.launch)&&r.launch.length===2&&r.launch.every(n=>Number.isInteger(n)&&n>=0&&n<1440)?time(r.launch[0]):'—')
  return '<tbody id="xcDays" data-span="'+span+'" data-dates="'+dates.join(',')+'">'+(days.some(Boolean)?header+rows:'')+'</tbody>'
 }
@@ -373,8 +374,9 @@ function compareRows(){
  const groups=modelView==='All models'?['Median',...modelNames]:[modelView]
  $('#matrix').innerHTML=groups.map(n=>{
   const isMedian=n==='Median'
-  const thermalRow=liftRows(isMedian?medianPoints:pointsByModel[n],n)+
-   (isMedian||n==='ECMWF'||n==='GFS'?wnRows:'')
+  const thermalRow=liftRows(isMedian?medianPoints:pointsByModel[n],n)
+  const showXC=isMedian||groups.length===1
+  const showWN=key==='sb'?showXC:isMedian||n==='ECMWF'||n==='GFS'
   const pending=isMedian?!ready:!(n in forecasts)
   const points=pending?[]:forecastDates.flatMap(d=>periods.map(h=>{
    const rows=(isMedian?modelNames:[n]).map(name=>atTime(forecasts[name],d,h))
@@ -393,7 +395,7 @@ function compareRows(){
     const degrees=k==='direction'&&valid(m.direction)?' · from '+num(m.direction,'°'):''
     return `<td class="${tint(k,m)}" title="${n}${tip}${degrees}">${metricValue(k,m)}</td>`
   }).join('')+'</tr>').join('')
-  return `<tbody><tr class="date-strip"><th scope="rowgroup">${n}</th>${days}</tr><tr class="times"><th>Time · PT</th>${hours}</tr>${info}${thermalRow}</tbody>${isMedian||groups.length===1?xcRows(forecastDates,periods.length):''}`
+  return `<tbody><tr class="date-strip"><th scope="rowgroup">${n}</th>${days}</tr><tr class="times"><th>Time · PT</th>${hours}</tr>${info}${thermalRow}</tbody>${showXC?xcRows(forecastDates,periods.length):''}${showWN?'<tbody>'+wnRows+'</tbody>':''}`
  }).join('')
  const missing=modelNames.filter(n=>forecasts[n]===null)
  $('#missing').innerHTML=missing.length?failed(missing.join(', ')+' unavailable.'):''
