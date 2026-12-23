@@ -68,3 +68,16 @@ test('XC feed accepts only fresh signed daily summaries for supported leads',asy
  values.free100=101
  assert.equal((await post()).status,422)
 })
+test('XC covers today plus seven days and rejects an eighth lead',async()=>{
+ const {send}=fixture()
+ const init=Date.now()-3600000
+ const date=o=>new Date(init+o*86400000).toISOString().slice(0,10)
+ const row={triangle100:90,free100:88,route:'mixed',launch:null}
+ const days=Object.fromEntries(Array.from({length:8},(_,i)=>[date(i),row]))
+ const post=()=>send('/publish-xc','US',JSON.stringify({init,days}))
+ assert.equal((await post()).status,200)
+ assert.deepEqual((await (await send('/xc.json')).json()).days,days)
+ delete days[date(0)]
+ days[date(8)]=row
+ assert.equal((await post()).status,422)
+})

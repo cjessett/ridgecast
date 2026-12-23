@@ -177,12 +177,12 @@ async function loadXC(rev){
 }
 function xcRows(dates,span){
  if(key!=='sb')return ''
- const fresh=Number.isSafeInteger(xcFeed?.init)&&xcFeed.init<=Date.now()&&Date.now()-xcFeed.init<86400000
+ const fresh=Number.isSafeInteger(xcFeed?.init)&&xcFeed.init<=Date.now()&&Date.now()-xcFeed.init<108000000
  const days=dates.map(d=>fresh?xcFeed.days?.[d]:null)
  const pct=n=>Number.isInteger(n)&&n>=0&&n<=100?'<strong class="'+(n>=90?'xc-high':'')+'">'+n+'<small>'+([11,12,13].includes(n%100)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'))+'</small></strong>':'—'
  const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
  const row=(label,show)=>'<tr class="xc-row"><th scope="row">'+label+'</th>'+days.map(r=>'<td colspan="'+span+'">'+(r?show(r):'—')+'</td>').join('')+'</tr>'
- const header='<tr class="xc-band"><th colspan="'+(1+dates.length*span)+'"><details><summary>XC potential · Experimental</summary><div>Ranks compare each day with historical forecasts at the same lead. Higher is better. These are percentiles, not chances of flying 100 km. Route lean reflects the top-scoring flight on comparable XC days. Launch estimates typical recorded takeoff times in Pacific time. Check current conditions before flying. Dashes indicate missing estimates.</div></details></th></tr>'
+ const header='<tr class="xc-band"><th colspan="'+(1+dates.length*span)+'"><details><summary>XC potential · Experimental</summary><div>Each day uses its own WeatherNext 3 forecast. At leads of 2, 4 and 6 days, we combine estimates from the two nearest trained models. Higher is better. These are percentiles, not chances of flying 100 km. Route lean reflects the top-scoring flight on comparable XC days. Launch estimates typical recorded takeoff times in Pacific time. Check current conditions before flying. Dashes indicate missing estimates.</div></details></th></tr>'
  const rows=row('Triangle',r=>pct(r.triangle100))+row('Free flight',r=>pct(r.free100))+
   row('Route lean',r=>r.route==='triangle'?'Triangle':r.route==='free'?'Free flight':'Mixed')+
   row('Launch · PT',r=>Array.isArray(r.launch)&&r.launch.length===2&&r.launch.every(n=>Number.isInteger(n)&&n>=0&&n<1440)?r.launch.map(time).join('–'):'—')

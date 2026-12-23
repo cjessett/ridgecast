@@ -14,10 +14,10 @@ export function allowed(bundle,now){
    rows.every(r=>exact(r,'strength|time|tol')&&typeof r.time==='string'&&/^\d{4}-\d\d-\d\dT(09|12|15):00$/.test(r.time)&&number(r.tol,50000)&&number(r.strength,100))))
 }
 function allowedXC(data,now){
- if(!exact(data,'days|init')||!Number.isSafeInteger(data.init)||data.init>now||now-data.init>=86400000||!data.days||Array.isArray(data.days)||typeof data.days!=='object')return false
+ if(!exact(data,'days|init')||!Number.isSafeInteger(data.init)||data.init>now||now-data.init>=108000000||!data.days||Array.isArray(data.days)||typeof data.days!=='object')return false
  const rows=Object.entries(data.days)
- return rows.length>0&&rows.length<=5&&rows.every(([date,r])=>
-  [0,1,3,5,7].some(o=>new Date(data.init+o*86400000).toISOString().slice(0,10)===date)&&
+ return rows.length>0&&rows.length<=8&&rows.every(([date,r])=>
+  [0,1,2,3,4,5,6,7].some(o=>new Date(data.init+o*86400000).toISOString().slice(0,10)===date)&&
   exact(r,'free100|launch|route|triangle100')&&['mixed','triangle','free'].includes(r.route)&&
   [r.triangle100,r.free100].every(n=>Number.isInteger(n)&&n>=0&&n<=100)&&
   (r.launch===null||Array.isArray(r.launch)&&r.launch.length===2&&r.launch[0]<r.launch[1]&&
@@ -39,7 +39,7 @@ async function publish(req,env,now,xc=false){
   const old=await env.FORECASTS.get('xc-v2',{type:'json'})
   if(old?.init>data.init)return reply(409)
   if(old?.init===data.init&&allowedXC(old,now))data.days={...data.days,...old.days}
-  await env.FORECASTS.put('xc-v2',JSON.stringify(data),{expiration:Math.ceil(data.init/1000)+86400})
+  await env.FORECASTS.put('xc-v2',JSON.stringify(data),{expiration:Math.ceil(data.init/1000)+108000})
   return reply(200,{init:data.init})
  }
  if(!allowed(data,now))return reply(422)
