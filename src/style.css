@@ -468,9 +468,6 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
 .hourly .sky-cloud tr>*{border-top:2px solid var(--line);color:var(--accent)}
 .hourly #skyport td{padding-block:8px;font-variant-numeric:tabular-nums}
 #xcDays .xc-band th:first-child{position:static;text-align:left;background:#16313e;color:var(--accent);font-size:.8rem;padding:6px 0!important;white-space:nowrap}
-#xcDays .xc-band details{position:sticky;left:0;width:min(94cqw,420px);padding-left:12px;white-space:normal}
-#xcDays .xc-band summary{cursor:pointer}
-#xcDays .xc-band details div{padding:8px 12px 5px 0;font-weight:400;line-height:1.45;color:var(--text)}
 #xcDays .xc-row th{position:sticky;left:0;z-index:1;background:#132230}
 #xcDays .xc-row>*{font-size:.82rem;padding-block:7px;white-space:nowrap}
 #xcDays .xc-row th{text-align:left;font-weight:500}
@@ -478,7 +475,13 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
 #xcDays .xc-row:last-child td{font-size:.76rem;letter-spacing:-.025em}
 #xcDays .xc-high{color:var(--accent)}
 #xcDays small{font-size:.72em;vertical-align:super}
-#xcDays .xc-band summary span{margin-left:8px;text-decoration:underline;text-underline-offset:3px;color:var(--text);font-weight:400}
-#xcDays .xc-band details div{text-align:left;font-size:.85rem;line-height:1.5}
-#xcDays .xc-band details p{margin:0 0 .65em}
-#xcDays .xc-band details p:last-child{margin:0}
+
+#xcDays .xc-title{position:sticky;left:0;display:flex;align-items:center;width:max-content;padding-left:12px}
+.xc-title button,.xc-help-head button{display:grid;place-items:center;width:34px;height:30px;border-radius:50%}
+.xc-title button:hover,.xc-help-head button:hover{background:var(--line);color:var(--text)}
+#xc-help{width:min(440px,92vw);max-height:75dvh;overflow:auto;overscroll-behavior:contain;padding:0 18px 16px;background:var(--panel);color:var(--text);border:1px solid #435669;border-radius:16px;box-shadow:0 12px 48px #0009;font-size:.9rem;line-height:1.5}
+#xc-help::backdrop{background:#02091266}
+.xc-help-head{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;padding:12px 0;background:var(--panel);color:var(--accent);font-size:1rem}
+.xc-help-head button{font-size:1.4rem;line-height:1}
+#xc-help p{margin:0 0 .75em}
+#xc-help p:last-child{margin:0}
