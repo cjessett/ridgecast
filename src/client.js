@@ -182,9 +182,10 @@ function xcRows(dates,span){
  const pct=n=>Number.isInteger(n)&&n>=0&&n<=100?'<strong class="'+(n>=90?'xc-high':'')+'">'+n+'<small>'+([11,12,13].includes(n%100)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'))+'</small></strong>':'—'
  const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
  const row=(label,show)=>'<tr class="xc-row"><th scope="row">'+label+'</th>'+days.map(r=>'<td colspan="'+span+'">'+(r?show(r):'—')+'</td>').join('')+'</tr>'
- const header='<tr class="xc-band"><th colspan="'+(1+dates.length*span)+'"><details><summary>XC potential · Experimental</summary><div>Each day uses its own WeatherNext 3 forecast. At leads of 2, 4 and 6 days, we combine estimates from the two nearest trained models. Higher is better. These are percentiles, not chances of flying 100 km. Route lean reflects the top-scoring flight on comparable XC days. Earliest launch is the start of the estimated Pacific time window based on recorded takeoffs. It does not establish when conditions are flyable. Check current conditions before flying. Dashes indicate missing estimates.</div></details></th></tr>'
- const rows=row('Triangle',r=>pct(r.triangle100))+row('Free flight',r=>pct(r.free100))+
-  row('Route lean',r=>r.route==='triangle'?'Triangle':r.route==='free'?'Free flight':'Mixed')+
+ const header='<tr class="xc-band"><th colspan="'+(1+dates.length*span)+'"><details><summary>XC potential · Experimental</summary><div>Each day uses its own WeatherNext 3 forecast. At leads of 2, 4 and 6 days, we combine estimates from the two nearest trained models. Best type shows the higher historical percentile for the day. Equal ranks use the top-scoring route tendency on comparable days. A dash means no clear preference or missing data. The percentile does not predict the probability of flying 100 km. Earliest launch is the start of the estimated Pacific time window based on recorded takeoffs. It does not establish when conditions are flyable. Check current conditions before flying.</div></details></th></tr>'
+ const best=r=>r.triangle100>r.free100?'Triangle':r.free100>r.triangle100?'Free flight':
+  r.route==='triangle'?'Triangle':r.route==='free'?'Free flight':'—'
+ const rows=row('Best type',best)+row('Percentile',r=>pct(Math.max(r.triangle100,r.free100)))+
   row('Earliest<br>launch · PT',r=>Array.isArray(r.launch)&&r.launch.length===2&&r.launch.every(n=>Number.isInteger(n)&&n>=0&&n<1440)?time(r.launch[0]):'—')
  return '<tbody id="xcDays" data-span="'+span+'" data-dates="'+dates.join(',')+'">'+(days.some(Boolean)?header+rows:'')+'</tbody>'
 }
