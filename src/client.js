@@ -328,6 +328,32 @@ async function loadSoaring(rev){
 }
 const wnExpired=()=>soaring&&Date.now()-soaring.init>=86400000
 setInterval(()=>{if(tab==='forecast'&&wnExpired())compareRows()},30000)
+function comparisonPoints(n){
+ const isMedian=n==='Median'
+ return forecastDates.flatMap(d=>periods.map(h=>{
+   const rows=(isMedian?modelNames:[n]).map(name=>atTime(forecasts[name],d,h))
+   return forecastMetrics(rows,altitude,site.feet)
+  }))
+}
+function comparisonCells(n,k,points){
+ const isMedian=n==='Median'
+ return points.map(m=>{
+    const count=m.counts[k]
+    const tip=isMedian&&count?' · '+count+' model'+(count===1?'':'s'):''
+    const degrees=k==='direction'&&valid(m.direction)?' · from '+num(m.direction,'°'):''
+    return `<td class="${tint(k,m)}" title="${n}${tip}${degrees}">${metricValue(k,m)}</td>`
+  }).join('')
+}
+function updateWindRows(){
+ for(const body of document.querySelectorAll('#matrix tbody[data-model-name]')){
+  if(body.querySelector('.forecast-pending'))continue
+  const n=body.dataset.modelName
+  const points=comparisonPoints(n)
+  for(const row of body.querySelectorAll('tr[data-wind]')){
+   row.innerHTML=row.firstElementChild.outerHTML+comparisonCells(n,row.dataset.wind,points)
+  }
+ }
+}
 function compareRows(){
  if(wnExpired()){
   soaring=null
@@ -372,10 +398,7 @@ function compareRows(){
   const showXC=isMedian||groups.length===1
   const showWN=key==='sb'?showXC:isMedian||n==='ECMWF'||n==='GFS'
   const pending=isMedian?!ready:!(n in forecasts)
-  const points=pending?[]:forecastDates.flatMap(d=>periods.map(h=>{
-   const rows=(isMedian?modelNames:[n]).map(name=>atTime(forecasts[name],d,h))
-   return forecastMetrics(rows,altitude,site.feet)
-  }))
+  const points=pending?[]:comparisonPoints(n)
   const days=forecastDates.map((date,i)=>{
    const day=new Date(date+'T12:00Z')
    const title=i===0?'Today':i===1?'Tomorrow':day.toLocaleDateString('en-US',{weekday:'long',timeZone:zone})+' '+day.getUTCDate()
@@ -383,13 +406,11 @@ function compareRows(){
   }).join('')
   const hours=forecastDates.map(()=>periods.map(h=>'<th scope="col">'+clock(h)+'</th>').join('')).join('')
   const loader=pending?`<td class="forecast-pending" rowspan="${metrics.length}" colspan="${forecastDates.length*periods.length}"><div role="status">Loading ${isMedian?'forecast':n}…</div></td>`:''
-  const info=metrics.map(([k,name,detail],index)=>`<tr><th scope="row">${name} <small>${detail}</small></th>`+(index===0?loader:'')+points.map(m=>{
-    const count=m.counts[k]
-    const tip=isMedian&&count?' · '+count+' model'+(count===1?'':'s'):''
-    const degrees=k==='direction'&&valid(m.direction)?' · from '+num(m.direction,'°'):''
-    return `<td class="${tint(k,m)}" title="${n}${tip}${degrees}">${metricValue(k,m)}</td>`
-  }).join('')+'</tr>').join('')
-  return `<tbody><tr class="date-strip"><th scope="rowgroup">${n}</th>${days}</tr><tr class="times"><th>Time · PT</th>${hours}</tr>${info}${thermalRow}</tbody>${showXC?xcRows(forecastDates,periods.length):''}${showWN?'<tbody>'+wnRows+'</tbody>':''}`
+  const info=metrics.map(([k,name,detail],index)=>{
+   const wind=k==='speed'||k==='direction'?` data-wind="${k}"`:''
+   return `<tr${wind}><th scope="row">${name} <small>${detail}</small></th>${index===0?loader:''}${comparisonCells(n,k,points)}</tr>`
+  }).join('')
+  return `<tbody data-model-name="${n}"><tr class="date-strip"><th scope="rowgroup">${n}</th>${days}</tr><tr class="times"><th>Time · PT</th>${hours}</tr>${info}${thermalRow}</tbody>${showXC?xcRows(forecastDates,periods.length):''}${showWN?'<tbody>'+wnRows+'</tbody>':''}`
  }).join('')
  const missing=modelNames.filter(n=>forecasts[n]===null)
  $('#missing').innerHTML=missing.length?failed(missing.join(', ')+' unavailable.'):''
@@ -948,7 +969,7 @@ document.addEventListener('change',e=>{
  }
  if(e.target.id==='showWind')$('#map')?.classList.toggle('hidewind',!e.target.checked)
  if(e.target.id==='showCams')$('#map')?.classList.toggle('hidecams',!e.target.checked)
- if(e.target.id==='altitude'){altitude=+e.target.value;compareRows()}if(e.target.id==='hour'){hour=+e.target.value;load('weather').then(d=>{if(tab==='overview'){const x=$('#weekDays').scrollLeft;$('#main').innerHTML=week(d);bindSlider('weekDays',x)}})}})
+ if(e.target.id==='altitude'){altitude=+e.target.value;updateWindRows()}if(e.target.id==='hour'){hour=+e.target.value;load('weather').then(d=>{if(tab==='overview'){const x=$('#weekDays').scrollLeft;$('#main').innerHTML=week(d);bindSlider('weekDays',x)}})}})
 window.addEventListener('hashchange',()=>{window.scrollTo(0,0);render()})
 let last=Date.now()
 setInterval(()=>{if(!document.hidden&&Date.now()-last>1200000&&tab!=='live'&&tab!=='flights'){last=Date.now();refresh()}},60000)
