@@ -378,8 +378,8 @@ function compareRows(){
   }))
   const days=forecastDates.map((date,i)=>{
    const day=new Date(date+'T12:00Z')
-   const title=day.toLocaleDateString('en-US',{weekday:'long',timeZone:zone})+' '+day.getUTCDate()
-   return `<th colspan="3" scope="colgroup">${title}${i===0?'<i aria-label="Today" title="Today"></i>':''}</th>`
+   const title=i===0?'Today':i===1?'Tomorrow':day.toLocaleDateString('en-US',{weekday:'long',timeZone:zone})+' '+day.getUTCDate()
+   return `<th colspan="3" scope="colgroup">${title}${i===0?'<i aria-hidden="true"></i>':''}</th>`
   }).join('')
   const hours=forecastDates.map(()=>periods.map(h=>'<th scope="col">'+clock(h)+'</th>').join('')).join('')
   const loader=pending?`<td class="forecast-pending" rowspan="${metrics.length}" colspan="${forecastDates.length*periods.length}"><div role="status">Loading ${isMedian?'forecast':n}…</div></td>`:''
