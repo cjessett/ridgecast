@@ -186,9 +186,9 @@ function xcRows(dates,span){
  const best=r=>r.triangle100>r.free100?'Triangle':r.free100>r.triangle100?'Free flight':
   r.route==='triangle'?'Triangle':r.route==='free'?'Free flight':'—'
  const type=r=>best(r)==='Free flight'&&['E','W'].includes(r.downwind)?'Free · '+r.downwind:best(r)
- const rows=row('XC rating',r=>['Poor','Marginal','Good','Excellent'][[50,75,80].filter(v=>Math.max(r.triangle100,r.free100)>=v).length])+
-  row('Percentile',r=>pct(Math.max(r.triangle100,r.free100)))+
-  row('Best type',type)+
+ let rows=row('XC rating',r=>['Poor','Marginal','Good','Excellent'][[50,75,80].filter(v=>Math.max(r.triangle100,r.free100)>=v).length])+
+  row('Percentile',r=>pct(Math.max(r.triangle100,r.free100)))
+ if(span>1)rows+=row('Best type',type)+
   row('Earliest<br>launch · PT',r=>Array.isArray(r.launch)&&r.launch.length===2&&r.launch.every(n=>Number.isInteger(n)&&n>=0&&n<1440)?time(r.launch[0]):'—')
  return '<tbody id="xcDays" data-span="'+span+'" data-dates="'+dates.join(',')+'">'+(days.some(Boolean)?header+rows:'')+'</tbody>'
 }
