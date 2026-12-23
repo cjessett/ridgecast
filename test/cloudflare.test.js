@@ -81,3 +81,12 @@ test('XC covers today plus seven days and rejects an eighth lead',async()=>{
  days[date(8)]=row
  assert.equal((await post()).status,422)
 })
+test('XC accepts only east or west for the optional downwind estimate',async()=>{
+ const {send}=fixture()
+ const init=Date.now()-3600000
+ const value={free100:92,triangle100:66,route:'free',launch:null,downwind:'E'}
+ const post=()=>send('/publish-xc','US',JSON.stringify({init,days:{[new Date(init).toISOString().slice(0,10)]:value}}))
+ assert.equal((await post()).status,200)
+ value.downwind='N'
+ assert.equal((await post()).status,422)
+})

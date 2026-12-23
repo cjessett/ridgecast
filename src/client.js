@@ -183,14 +183,20 @@ function xcRows(dates,span){
  const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
  const row=(label,show)=>'<tr class="xc-row"><th scope="row">'+label+'</th>'+days.map(r=>'<td colspan="'+span+'">'+(r?show(r):'—')+'</td>').join('')+'</tr>'
  const header=`<tr class="xc-band"><th colspan="${1+dates.length*span}"><details><summary>XC potential · Experimental <span>How to read</span></summary><div>
- <p><b>Best type</b> shows which flight type ranks higher for the day. Triangle includes free and FAI triangles. Free flight includes open-distance and out-and-return flights. If ranks tie, the top flights on similar days break the tie when there’s a clear preference.</p>
+ <p><b>Best type</b> shows which flight type ranks higher for the day. Triangle includes out-and-returns, free triangles and FAI triangles. Free flight means one-way. E or W is the estimated downwind direction along the ridge. It appears only when at least 65% of ensemble members agree at 925 and 850 hPa at 11, 12 and 15 Pacific. If ranks tie, the top flights on similar days break the tie when there’s a clear preference.</p>
  <p><b>Percentile</b> compares the selected type’s score with past Santa Barbara forecasts for that type. A 90th percentile day ranks in the top 10%. It does not mean a 90% chance of flying 100 km.</p>
+ <p><b>XC history</b> shows how often this percentile band produced a recorded flight worth 60 or more XC points. It measures past XC activity, not confidence in a particular route.</p>
+ <p><b>Distance</b> shows the middle half of daily longest flights in that band, counting only days with recorded flights. It covers all route types. The ranges and rates use 2025–26 morning replays, with multiple forecasts per date. Other forecast cycles are experimental.</p>
  <p><b>Earliest launch</b> is an early estimate in Pacific time. We use the early end of typical takeoff times on similar days. Pilots may have launched earlier or later. This time cannot tell you when lift starts or when it’s safe to launch.</p>
- <p><b>How it works</b> We compare WeatherNext 3 forecasts with October–May days in 2024–2026. We score conditions using how often similar days had a recorded flight worth at least 60 XC points. On days 2, 4 and 6 we combine two models using that day’s weather.</p>
+ <p><b>How it works</b> We compare WeatherNext 3 forecasts with October–May days in 2024–2026. We score conditions using how often similar days had a recorded flight worth at least 60 XC points. Where a dedicated model is unavailable, two adjacent models score the same day’s weather.</p>
  <p>A dash means the estimate is unavailable or there’s no clear preference. Check local conditions before flying.</p></div></details></th></tr>`
  const best=r=>r.triangle100>r.free100?'Triangle':r.free100>r.triangle100?'Free flight':
   r.route==='triangle'?'Triangle':r.route==='free'?'Free flight':'—'
- const rows=row('Best type',best)+row('Percentile',r=>pct(Math.max(r.triangle100,r.free100)))+
+ const band=r=>[50,75,90].filter(v=>Math.max(r.triangle100,r.free100)>=v).length
+ const type=r=>best(r)==='Free flight'&&['E','W'].includes(r.downwind)?'Free · '+r.downwind:best(r)
+ const rows=row('Best type',type)+row('Percentile',r=>pct(Math.max(r.triangle100,r.free100)))+
+  row('XC history',r=>['1%','5%','18%','45%'][band(r)])+
+  row('Distance',r=>['6–14','8–30','11–56','22–100'][band(r)]+' km')+
   row('Earliest<br>launch · PT',r=>Array.isArray(r.launch)&&r.launch.length===2&&r.launch.every(n=>Number.isInteger(n)&&n>=0&&n<1440)?time(r.launch[0]):'—')
  return '<tbody id="xcDays" data-span="'+span+'" data-dates="'+dates.join(',')+'">'+(days.some(Boolean)?header+rows:'')+'</tbody>'
 }

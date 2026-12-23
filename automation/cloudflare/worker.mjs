@@ -18,7 +18,8 @@ function allowedXC(data,now){
  const rows=Object.entries(data.days)
  return rows.length>0&&rows.length<=8&&rows.every(([date,r])=>
   [0,1,2,3,4,5,6,7].some(o=>new Date(data.init+o*86400000).toISOString().slice(0,10)===date)&&
-  exact(r,'free100|launch|route|triangle100')&&['mixed','triangle','free'].includes(r.route)&&
+  (exact(r,'free100|launch|route|triangle100')||
+   (exact(r,'downwind|free100|launch|route|triangle100')&&['E','W'].includes(r.downwind)))&&['mixed','triangle','free'].includes(r.route)&&
   [r.triangle100,r.free100].every(n=>Number.isInteger(n)&&n>=0&&n<=100)&&
   (r.launch===null||Array.isArray(r.launch)&&r.launch.length===2&&r.launch[0]<r.launch[1]&&
    r.launch.every(n=>Number.isInteger(n)&&n>=0&&n<1440)))
