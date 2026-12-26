@@ -10,11 +10,19 @@ export function combine(live,archive,readLive,readArchive,write){
  const videos=firstWeatherVideos({...archive.archive.videos,...live.archive.videos},Object.values(archive.archive.videos||{}))
  const meta={...archive.archive,videos,versions:{}}
  meta.videoQueue=live.archive.videoQueue
+ meta.claimRecheckFrom=[live.archive.claimRecheckFrom,archive.archive.claimRecheckFrom].filter(Boolean).sort()[0]
+ meta.claimRetryAfter=live.archive.claimRetryAfter
+ meta.claimMonthRetry=live.archive.claimMonthRetry
  meta.years=[...new Set([...live.archive.years,...archive.archive.years])].sort()
  const dates=[]
  for(const year of meta.years){
   if(!/^\d{4}$/.test(year))throw Error('Invalid archive year')
-  const days={...archive.archive.years.includes(year)?readArchive(year):{},...live.archive.years.includes(year)?readLive(year):{}}
+  const days={...archive.archive.years.includes(year)?readArchive(year):{}}
+  for(const [date,row] of Object.entries(live.archive.years.includes(year)?readLive(year):{})){
+   const prior=days[date]
+   if(!prior||(row.claimFinalized&&!prior.claimFinalized)||
+      (!!row.claimFinalized===!!prior.claimFinalized&&row.checked>=prior.checked))days[date]=row
+  }
   dates.push(...Object.keys(days))
   const content=JSON.stringify(days)
   write(year,content)

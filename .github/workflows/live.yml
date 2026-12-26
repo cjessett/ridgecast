@@ -34,7 +34,7 @@ jobs:
         run: node scripts/seed.mjs
       - name: Refresh station, camera, discussion and video feeds
         run: node scripts/live.mjs
-      - name: Check seven flight days
+      - name: Refresh seven flight days and reconcile late claims
         env:
           XCONTEST_KEY: ${{ secrets.XCONTEST_KEY }}
         run: node scripts/flights.mjs

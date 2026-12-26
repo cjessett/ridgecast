@@ -85,3 +85,35 @@ test('calendar metrics keep zero scores and exclude unscored flights from point 
  assert.equal(dayScore([{points:null}],'p90'),null)
  assert.equal(dayScore([],'p90'),null)
 })
+
+import {reconcileClaims} from '../scripts/history.mjs'
+import {combine} from '../scripts/reconcile.mjs'
+test('late claims update archived days and finalize only after the Pacific claim window',async()=>{
+ const date='2026-12-01', db={days:{[date]:{checked:Date.parse('2026-12-03T17:00Z'),version:2,flights:[]}},claimRecheckFrom:date}
+ let calls=0
+ const row={launch:'EJ Bowl',link:'x/pilot/1.12.2026/19:30',km:110}
+ const read=async(month,id,start)=>{calls++;return {items:id===launchCodes['EJ Bowl']?[row]:[],list:{numberItems:id===launchCodes['EJ Bowl']?1:0}}}
+ const run=(today,at,fetch=read)=>reconcileClaims(db,today,fetch,x=>x,()=>Date.parse(at))
+ await run('2026-12-09','2026-12-09T17:00Z')
+ assert.equal(db.days[date].flights.length,1)
+ assert.equal(db.days[date].claimFinalized,false)
+ const checked=db.days[date].checked,firstCalls=calls
+ await run('2026-12-09','2026-12-09T20:00Z')
+ assert.equal(calls,firstCalls)
+ await run('2026-12-16','2026-12-16T08:01Z',async()=>{throw Error('Unavailable')})
+ assert.equal(db.days[date].checked,checked)
+ assert.equal(db.days[date].claimFinalized,false)
+ // Missed finalization can catch up after day 15, even well past the usual lookback.
+ await run('2026-12-19','2026-12-19T17:00Z')
+ assert.equal(db.days[date].claimFinalized,true)
+ assert.equal(db.days[date].flights.length,1)
+ assert.equal(db.days[date].checked,Date.parse('2026-12-19T17:00Z'))
+})
+test('race reconciliation preserves latest checked finalized label over stale shard',()=>{
+ const meta={years:['2026'],videos:{},versions:{}}
+ const day='2026-12-01',old={checked:1,flights:[]},fresh={checked:2,claimFinalized:true,flights:[{km:110}]}
+ let written
+ const result=combine({archive:meta},{archive:meta},()=>({[day]:{...old,checked:3}}),()=>({[day]:fresh}),(_,v)=>written=JSON.parse(v))
+ assert.deepEqual(written[day],fresh)
+ assert.ok(result.archive.versions['2026'])
+})

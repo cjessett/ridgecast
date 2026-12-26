@@ -45,20 +45,65 @@ export async function collectMonth(through,read,normalize){
  return result
 }
 
+// One authoritative month per live import, bounded by the original rollout date.
+// Revisit open claim dates once per Pacific day and retry unfinished older dates
+// until a successful check at least 15 Pacific dates after the flight.
+export async function reconcileClaims(db,today,readMonth,normalize,now=Date.now){
+ db.claimRecheckFrom??=shift(today,-35)
+ if((db.claimRetryAfter||0)>now())return
+ const end=shift(today,-7),finalThrough=shift(today,-15)
+ const pending=[]
+ db.claimMonthRetry??={}
+ for(let date=db.claimRecheckFrom;date<=end;date=shift(date,1)){
+  if((db.claimMonthRetry[date.slice(0,7)]||0)>now())continue
+  const day=db.days[date]
+  if(day?.claimFinalized===true&&pacific(new Date(day.checked))>=shift(date,15))continue
+  if(!day?.checked||pacific(new Date(day.checked))<today||day.version!==2)pending.push(date)
+ }
+ if(!pending.length)return
+ const month=pending[0].slice(0,7),dates=pending.filter(date=>date.startsWith(month))
+ try{
+  // The site-scoped month endpoint validates all pages for all launch codes.
+  // Apply only the requested dates, not still-live dates or settled labels.
+  let requests=0
+  const snapshot=await collectMonth(dates.at(-1),(...args)=>{
+   if(++requests>12)throw Error('Late claim request budget reached')
+   return readMonth(...args)
+  },normalize)
+  for(const date of dates){
+   const row=snapshot[date]
+   db.days[date]={...row,checked:now(),version:2,claimFinalized:date<=finalThrough}
+  }
+  db.claimRetryAfter=0
+  delete db.claimMonthRetry[month]
+ }catch(e){
+  const denied=/^(HTTP (401|403|429)|API rejected the request)$/.test(e.message)
+  if(denied){
+   db.claimRetryAfter=now()+12*3600000
+   db.retryAfter=Math.max(db.retryAfter||0,db.claimRetryAfter)
+  }else db.claimMonthRetry[month]=now()+6*3600000
+  console.warn('Late claim reconciliation paused',month,e.message)
+ }
+}
+
 export async function history(week,previous,readDay,readMonth,normalize,archiveOnly){
  const meta=previous.archive
- const db={days:{},videos:meta?.videos||{},version:3,retryAfter:meta?.retryAfter||0,dailyMonth:meta?.dailyMonth}
+ const db={days:{},videos:meta?.videos||{},version:3,retryAfter:meta?.retryAfter||0,dailyMonth:meta?.dailyMonth,claimRecheckFrom:meta?.claimRecheckFrom,claimRetryAfter:meta?.claimRetryAfter,claimMonthRetry:meta?.claimMonthRetry}
  for(const year of meta?.years||[]){
   if(!/^\d{4}$/.test(year))throw Error('Invalid archive year')
   Object.assign(db.days,JSON.parse(readFileSync('public/data/history-'+year+'.json','utf8')))
  }
  const today=pacific(new Date()),end=shift(today,-7)
  for(const [date,day] of Object.entries(previous.days||{})){
-  if(date<=end&&day.version===2)db.days[date]=day
+  if(date<=end&&day.version===2&&(!db.days[date]||(!db.days[date].claimFinalized&&day.checked>db.days[date].checked)))db.days[date]=day
  }
  if(existsSync('public/data/video.json')){
   const feed=JSON.parse(readFileSync('public/data/video.json','utf8'))
   db.videos=firstWeatherVideos(db.videos,feed.uploads||[feed])
+ }
+ if(!archiveOnly&&week.status==='ready'&&Date.now()>=Math.max(week.retryAfter||0,db.retryAfter||0)){
+  await reconcileClaims(db,today,readMonth,normalize)
+  if(db.claimRetryAfter>Date.now()&&db.retryAfter>=db.claimRetryAfter)week.retryAfter=db.retryAfter
  }
  let cursor=end
  const seek=()=>{while(cursor>=earliest&&db.days[cursor])cursor=shift(cursor,-1)}
@@ -112,7 +157,7 @@ export async function history(week,previous,readDay,readMonth,normalize,archiveO
   writeFileSync('public/data/history-'+year+'.json',content)
  }
  const dates=Object.keys(db.days).sort()
- week.archive={first:dates[0],next:cursor<earliest?null:cursor,years:Object.keys(years),versions,videos:db.videos,retryAfter:db.retryAfter,dailyMonth:db.dailyMonth,complete:cursor<earliest}
+ week.archive={first:dates[0],next:cursor<earliest?null:cursor,years:Object.keys(years),versions,videos:db.videos,retryAfter:db.retryAfter,dailyMonth:db.dailyMonth,claimRecheckFrom:db.claimRecheckFrom,claimRetryAfter:db.claimRetryAfter,claimMonthRetry:db.claimMonthRetry,complete:cursor<earliest}
  console.log('Archive coverage',dates.length,'days',dates[0],dates.at(-1),Object.keys(db.videos).length,'videos')
 
 }
