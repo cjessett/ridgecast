@@ -179,14 +179,14 @@ function xcRows(dates,span){
  if(key!=='sb')return ''
  const fresh=Number.isSafeInteger(xcFeed?.init)&&xcFeed.init<=Date.now()&&Date.now()-xcFeed.init<108000000
  const days=dates.map(d=>fresh?xcFeed.days?.[d]:null)
- const pct=n=>Number.isInteger(n)&&n>=0&&n<=100?'<strong class="'+(n>=80?'xc-high':'')+'">'+n+'<small>'+([11,12,13].includes(n%100)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'))+'</small></strong>':'—'
+ const pct=n=>Number.isInteger(n)&&n>=0&&n<=100?'<strong class="'+(n>=90?'xc-high':'')+'">'+n+'<small>'+([11,12,13].includes(n%100)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'))+'</small></strong>':'—'
  const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
  const row=(label,show)=>'<tr class="xc-row"><th scope="row">'+label+'</th>'+days.map(r=>'<td colspan="'+span+'">'+(r?show(r):'—')+'</td>').join('')+'</tr>'
  const header=`<tr class="xc-band"><th colspan="${1+dates.length*span}"><div class="xc-title">XC potential · WN3 · Experimental<button popovertarget="xc-help" aria-label="How to read XC potential">${icon('info',18)}</button></div></th></tr>`
  const best=r=>r.triangle100>r.free100?'Triangle':r.free100>r.triangle100?'Free flight':
   r.route==='triangle'?'Triangle':r.route==='free'?'Free flight':'—'
  const type=r=>best(r)==='Free flight'&&['E','W'].includes(r.downwind)?'Free · '+r.downwind:best(r)
- let rows=row('XC rating',r=>['Poor','Marginal','Good','Excellent'][[50,75,80].filter(v=>Math.max(r.triangle100,r.free100)>=v).length])+
+ let rows=row('XC rating',r=>['Poor','Marginal','Good','Excellent'][[50,75,90].filter(v=>Math.max(r.triangle100,r.free100)>=v).length])+
   row('Percentile',r=>pct(Math.max(r.triangle100,r.free100)))
  if(span>1)rows+=row('Best type',type)+
   row('Earliest<br>launch · PT',r=>Array.isArray(r.launch)&&r.launch.length===2&&r.launch.every(n=>Number.isInteger(n)&&n>=0&&n<1440)?time(r.launch[0]):'—')
@@ -881,7 +881,7 @@ $('#refresh').innerHTML=icon('refresh')
 const guide=$('#guide')
 document.body.insertAdjacentHTML('beforeend',`<div id="xc-help" popover role="dialog" aria-labelledby="xc-help-title">
  <div class="xc-help-head"><strong id="xc-help-title">How to read XC potential</strong><button popovertarget="xc-help" popovertargetaction="hide" aria-label="Close XC help">×</button></div>
- <p><b>XC rating</b> describes potential for cross-country flying. Below the 50th percentile is Poor, 50th–74th is Marginal, 75th–79th is Good, and 80th or higher is Excellent. The rating does not assess launch safety.</p>
+ <p><b>XC rating</b> describes potential for cross-country flying. Below the 50th percentile is Poor, 50th–74th is Marginal, 75th–89th is Good, and 90th or higher is Excellent. The rating does not assess launch safety.</p>
  <p><b>Percentile</b> compares the selected type’s score with past Santa Barbara forecasts for that type. A 90th percentile day ranks in the top 10%. It does not mean a 90% chance of flying 100 km.</p>
  <p><b>Best type</b> shows which flight type ranks higher for the day. Triangle includes out-and-returns, free triangles and FAI triangles. Free flight means one-way. E or W is the estimated downwind direction along the ridge. It appears only when at least 65% of ensemble members agree at 925 and 850 hPa at 11, 12 and 15 Pacific. If ranks tie, the top flights on similar days break the tie when there’s a clear preference.</p>
  <p><b>Earliest launch</b> is an early estimate in Pacific time. We use the early end of typical takeoff times on similar days. Pilots may have launched earlier or later. This time cannot tell you when lift starts or when it’s safe to launch.</p>
