@@ -383,3 +383,20 @@ export function skyportClouds(hourly){
   return [time,{bands,lowest}]
  }))
 }
+
+// Overview uses the same local hourly observations as the Hourly tab.
+// Group intensities that share an icon. Break frequency ties near noon.
+export function daytimeCode({date,rise,set},rows){
+ const counts=new Map()
+ for(const {time,day,code} of rows){
+  if(!time.startsWith(date+'T')||!valid(code))continue
+  if(!(rise&&set ? time>=rise&&time<set : day===1))continue
+  if(code>=95)return code
+  const group=code<45?code:code<=48?45:code<=57?51:code<70?61:code>=80&&code<=82?80:71
+  const entry=counts.get(group)??{count:0,distance:Infinity}
+  entry.count++
+  entry.distance=Math.min(entry.distance,Math.abs(Number(time.slice(11,13))-12))
+  counts.set(group,entry)
+ }
+ return [...counts].sort(([,a],[,b])=>b.count-a.count||a.distance-b.distance)[0]?.[0]??null
+}

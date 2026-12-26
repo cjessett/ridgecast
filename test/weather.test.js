@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {SITES, MODELS, messages, weatherURL, normalize, windAt} from '../src/weather.js'
+import {SITES, MODELS, messages, weatherURL, normalize, windAt, daytimeCode} from '../src/weather.js'
 test('direction crosses north without reversing wind',()=>{
  const [speed,dir]=windAt([[800,12,350],[1200,12,10]],1000/.3048)
  assert.ok(speed>11&&speed<12)
@@ -139,4 +139,22 @@ test('Skyport bands ignore terrain, separate high clouds and preserve missing le
  assert.deepEqual(data.get('a'),{bands:[100,70,50],lowest:1450/.3048})
  assert.deepEqual(data.get('b'),{bands:[85,null,0],lowest:9000/.3048})
  assert.equal(data.get('c').lowest,null)
+})
+
+test('Overview ignores fog after sunset and before sunrise, even when daily code is fog',()=>{
+ const date='2026-12-26'
+ const d={date,rise:date+'T07:03',set:date+'T16:55',code:45}
+ const rows=Array.from({length:24},(_,h)=>({time:date+'T'+String(h).padStart(2,'0')+':00',
+  code:h===8||h===17?2:h>=9&&h<=16?0:45}))
+ assert.equal(daytimeCode(d,rows),0)
+ assert.equal(daytimeCode(d,rows.slice(17)),null)
+ assert.equal(daytimeCode(d,[...rows,{time:'2026-12-27T12:00',code:95}]),0)
+})
+test('Daylight flags, grouped fog, noon ties and daytime thunderstorms',()=>{
+ const date='2026-12-26'
+ const hourly=(...codes)=>codes.map((code,i)=>({time:date+'T'+(10+i)+':00',code,day:1}))
+ assert.equal(daytimeCode({date},hourly(45,48,0)),45)
+ assert.equal(daytimeCode({date},hourly(2,2,0,0)),0)
+ assert.equal(daytimeCode({date},hourly(0,0,95)),95)
+ assert.equal(daytimeCode({date},[{time:date+'T18:00',day:0,code:95},...hourly(null,0)]),0)
 })

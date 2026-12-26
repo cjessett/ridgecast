@@ -199,7 +199,7 @@ function week(data){
  const row=(name,f)=>'<tr><td>'+name+'</td>'+days.map((d,i)=>'<td>'+f(d,i)+'</td>').join('')+'</tr>'
  const controls=`<div><span class="muted">Winds at</span><select class="pill" aria-label="Daily wind time" id="hour">${[8,9,10,11,12,13,14,15,16,17,18].map(h=>`<option value="${h}" ${h===hour?'selected':''}>${clock(h)}</option>`).join('')}</select>${arrows("weekDays")}</div>`
  const header=days.map((d,i)=>{
-  const [image,desc]=wx(d.code)
+  const [image,desc]=wx(daytimeCode(d,data.rows))
   return `<th><button data-detail="${i}" title="View hourly forecast">${'<strong>'+(d.date===dateKey()?'Today':new Date(d.date+'T12:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:zone}))+'</strong>'}<small>${new Date(d.date+'T12:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:zone})}</small>${image}<small>${desc}</small></button></th>`
  }).join('')
  return titlebar('calendar','7-day forecast',controls)+`<div class="scroll day-scroll" id="weekDays" tabindex="0" role="region" aria-label="Daily forecast"><table class="week" aria-label="Seven-day forecast including winds in ${unit}"><tbody><tr><th>Conditions</th>${header}</tr>${row(site.town.name+'<br>High / Low',d=>`<span class="temp">${num(d.townHi,'°')}<span class="lo">${num(d.townLo,'°')}</span></span>`)}${row('Rain chance',d=>`<span class="rain">${icon('rain',15)}${num(d.rain,'%')}</span>`)}${labels.map((name,j)=>row(name,(_,i)=>wind(times[i]?.winds[j]))).join('')}</tbody>${xcRows(days.map(d=>d.date),1)}</table></div>`+legend()
