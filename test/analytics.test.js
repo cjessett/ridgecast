@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 const source=readFileSync(new URL('../src/analytics.js',import.meta.url),'utf8')
 
-function fixture(navigator={},hostname='cjessett.github.io'){
+function fixture(navigator={},hostname='cjessett.github.io',extra='',storage=new Map()){
  const events=[],scripts=[],handlers={}
  let time=0,config
  const window={addEventListener(){}}
@@ -15,8 +15,9 @@ function fixture(navigator={},hostname='cjessett.github.io'){
  const document={currentScript:{dataset:{region:'us',token:'test'}},referrer:'',
   createElement:()=>({}),head:{append(s){scripts.push(s);s.onload()}},
   querySelector:()=>({querySelectorAll:()=>[]}),addEventListener(k,f){handlers[k]=f}}
- runInNewContext(source,{window,document,navigator,tab:'overview',
-  location:{hostname,pathname:'/ridgecast/',origin:'https://'+hostname,search:'?site=ojai&private=1'},
+ runInNewContext(source,{localStorage:{setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k),removeItem:k=>storage.delete(k)},
+  history:{replaceState:(_,unused,path)=>window.cleaned=path},window,document,navigator,tab:'overview',
+  location:{hostname,pathname:'/ridgecast/',origin:'https://'+hostname,hash:'#live',search:'?site=ojai&private=1'+extra},
   performance:{now:()=>time},URLSearchParams,queueMicrotask, setInterval(){},
   MutationObserver:class{observe(){}}, IntersectionObserver:class{disconnect(){}}})
  return {window,events,scripts,config,handlers,advance(ms){time+=ms}}
@@ -42,4 +43,18 @@ test('redraws are not tab changes, idle time is capped and query strings are rem
  const heat=f.config.before_send({properties:{$heatmap_data:{'https://example.org/?private=1#live':[{x:1}]}}})
  assert.equal(JSON.stringify([f.events,heat]).includes('private'),false)
  assert.equal(Object.keys(heat.properties.$heatmap_data)[0],'https://cjessett.github.io/ridgecast/#live')
+})
+
+test('internal marker survives reloads but is removed from links and reversible',()=>{
+ const store=new Map()
+ const load=(query='')=>fixture({},undefined,query,store)
+ const first=load('&internal=true')
+ assert.equal(first.window.cleaned,'/ridgecast/?site=ojai&private=1#live')
+ assert.equal(first.events[0].properties.internal_user,true)
+ const second=load()
+ assert.equal(second.events[0].properties.internal_user,true)
+ assert.equal(second.config.before_send({properties:{}}).properties.internal_user,true)
+ assert.equal('internal_user' in fixture().events[0].properties,false)
+ assert.equal('internal_user' in load('&internal=false').events[0].properties,false)
+ assert.equal('internal_user' in load().events[0].properties,false)
 })

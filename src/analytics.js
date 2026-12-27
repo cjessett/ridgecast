@@ -3,6 +3,18 @@
  const {token,region}=document.currentScript.dataset
  if(location.hostname!=='cjessett.github.io'||!location.pathname.startsWith('/ridgecast/')||
     navigator.globalPrivacyControl||navigator.doNotTrack==='1')return
+ const flag='ridgecast.internal'
+ const params=new URLSearchParams(location.search)
+ const value=params.get('internal')
+ if(value==='true'||value==='false'){
+  try{
+   if(value==='true')localStorage.setItem(flag,'1')
+   else localStorage.removeItem(flag)
+  }catch{}
+  // Keep the marker out of copied links without losing date, site or active tab.
+  params.delete('internal')
+  history.replaceState(history.state,'',location.pathname+(params.size?'?'+params:'')+location.hash)
+ }
  start()
  function start(){
   if(window.ridgeMetrics)return
@@ -18,6 +30,8 @@
     for(const k of Object.keys(p)){
      if(k.includes('url')||k.startsWith('$session_entry')||k.includes('referrer')||k.includes('initial_')||k.startsWith('utm_')||k==='$set'||k==='$set_once')delete p[k]
     }
+    // Omit the property on public events so historical traffic matches "is not set".
+    try{if(localStorage.getItem(flag)==='1')p.internal_user=true}catch{}
     p.$geoip_disable=true
     p.$current_url=root+'#'+(p.tab||current)
     p.$pathname=location.pathname
