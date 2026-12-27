@@ -8,8 +8,7 @@
  const value=params.get('internal')
  if(value==='true'||value==='false'){
   try{
-   if(value==='true')localStorage.setItem(flag,'1')
-   else localStorage.removeItem(flag)
+   if(value==='false')localStorage.removeItem(flag)
   }catch{}
   // Keep the marker out of copied links without losing date, site or active tab.
   params.delete('internal')

@@ -45,12 +45,14 @@ test('redraws are not tab changes, idle time is capped and query strings are rem
  assert.equal(Object.keys(heat.properties.$heatmap_data)[0],'https://cjessett.github.io/ridgecast/#live')
 })
 
-test('internal marker survives reloads but is removed from links and reversible',()=>{
+test('retired link cannot create a tag and existing tags remain reversible',()=>{
  const store=new Map()
  const load=(query='')=>fixture({},undefined,query,store)
  const first=load('&internal=true')
  assert.equal(first.window.cleaned,'/ridgecast/?site=ojai&private=1#live')
- assert.equal(first.events[0].properties.internal_user,true)
+ assert.equal('internal_user' in first.events[0].properties,false)
+ assert.equal(store.size,0)
+ store.set('ridgecast.internal','1')
  const second=load()
  assert.equal(second.events[0].properties.internal_user,true)
  assert.equal(second.config.before_send({properties:{}}).properties.internal_user,true)
