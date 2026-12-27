@@ -9,6 +9,7 @@
     {"binding":"FORECASTS","id":"948687a37c274ecf9d9b94ae74e0d663"}
   ],
   "ratelimits": [
+    {"name":"WEATHER_LIMIT","namespace_id":"3456098","simple":{"limit":120,"period":60}},
     {"name":"LIMIT","namespace_id":"3456097","simple":{"limit":30,"period":60}}
   ]
 }

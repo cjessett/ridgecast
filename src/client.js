@@ -91,8 +91,33 @@ async function snapshotJSON(file){
   return json('./data/'+file)
  }
 }
+// An older Worker or a cold edge failure must not take down the Pages site.
+async function sharedWeather(path,convert,direct){
+ if(staticSite)try{
+  const res=await fetch('https://ridgecast-worker.cjessett.workers.dev/weather/'+path,{
+   credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)})
+  if(res.ok){
+   const {data,at}=await res.json()
+   if(valid(at)&&Date.now()-at<10800000){
+    return {value:convert(data),at,stale:res.headers.get('X-Ridgecast-Cache')==='STALE'}
+   }
+  }
+ }catch{}
+ return {value:await direct(),at:Date.now(),stale:false}
+}
+function cachedReading(id,read){
+ if(!memo.has(id)){
+  const task=read()
+  memo.set(id,task)
+  const forget=()=>{if(memo.get(id)===task)memo.delete(id)}
+  task.then(r=>{
+   const ttl=/\/(ECMWF|GFS)$/.test(id)?3600000:900000
+   setTimeout(forget,r.stale?30000:Math.max(1000,r.at+ttl-Date.now()))
+  },forget)
+ }
+ return memo.get(id)
+}
 async function loadSnapshot(kind,model){
- if(kind==='weather')return getWeather(site,model,json)
  const file=kind==='wind'?'wind-'+key:kind
  const snapshot=snapshotJSON(file+'.json?v='+Math.floor(Date.now()/120000))
  if(kind==='wind'){
@@ -107,13 +132,24 @@ async function loadSnapshot(kind,model){
   if(!stations.some(s=>valid(s.speed)))throw Error('No recent readings')
   return {stations,generatedAt:saved?.generatedAt}
  }
- const data=await snapshot
- if(kind==='report'&&Date.now()-data.generatedAt>3600000)return getReport(json).catch(()=>data)
- return data
+ return snapshot
 }
 function load(kind,model='blend'){
  if(kind==='video')return loadVideo()
  const route='/api/'+kind+(kind==='report'?'':'/'+key+'/'+model)+(kind==='weather'?'?v=3':'')
+ if(staticSite&&kind==='weather')return cachedReading(route,async()=>{
+  const r=await sharedWeather('forecast/'+key+'/'+model,data=>normalize(data,site),()=>getWeather(site,model,json))
+  return {...r.value,at:r.at,stale:r.stale}
+ })
+ if(staticSite&&kind==='report')return cachedReading(route,async()=>{
+  try{
+   const r=await sharedWeather('report',data=>data,()=>getReport(json))
+   return {...r.value,at:r.at,stale:r.stale}
+  }catch{
+   const r=await loadSnapshot('report')
+   return {...r,at:r.generatedAt,stale:true}
+  }
+ })
  if(!memo.has(route)){
    const req=(staticSite?loadSnapshot(kind,model):json(route)).catch(async err=>{
      if(kind==='weather'&&!staticSite)return getWeather(site,model,json)
@@ -131,8 +167,8 @@ function dated(value,short=false){
  return '<time datetime="'+d.toISOString()+'">'+(short&&dateKey(d)===dateKey()?localTime(d):displayStamp(ms))+' PT · <span data-age="'+ms+'">'+age(ms)+'</span></time>'
 }
 setInterval(()=>document.querySelectorAll('[data-age]').forEach(node=>node.textContent=age(+node.dataset.age)),30000)
-function stamp(at){
- $('#stamp').innerHTML=at?(tab==='live'?'Latest observation ':tab==='flights'?'XContest checked ':'Fetched ')+dated(at,true):''
+function stamp(at,stale=false){
+ $('#stamp').innerHTML=at?(tab==='live'?'Latest observation ':tab==='flights'?'XContest checked ':stale?'Cached · fetched ':'Fetched ')+dated(at,true):''
  $('#refresh').classList.remove('busy')
 }
 function currentDates(){
@@ -206,8 +242,8 @@ function week(data){
 }
 function loadSkyport(rev,rows){
  const url=skyportURL()
- if(!memo.has(url))memo.set(url,json(url).then(d=>skyportClouds(d.hourly)).catch(e=>{memo.delete(url);throw e}))
- memo.get(url).then(profiles=>{
+ cachedReading('skyport',()=>sharedWeather('skyport',d=>skyportClouds(d.hourly),
+  async()=>skyportClouds((await json(url)).hourly))).then(({value:profiles,at,stale})=>{
   if(revision!==rev)return
   const bands=['High','Mid','Low'].map((label,i)=>'<tr><td>'+label+'</td>'+rows.map(r=>{
    const cover=profiles.get(r.time)?.bands[i]
@@ -218,7 +254,7 @@ function loadSkyport(rev,rows){
    const height=profiles.get(r.time)?.lowest
    return '<td>'+(valid(height)?'~'+(Math.round(height/100)*100).toLocaleString('en-US'):'—')+'</td>'
   }).join('')
-  $('#skyport').innerHTML=bands+'<tr><td>Lowest ≥50%</td>'+heights+'</tr>'
+  $('#skyport').innerHTML=(stale?'<tr><td colspan="'+(rows.length+1)+'">Cached Skyport profile · '+dated(at,true)+'</td></tr>':'')+bands+'<tr><td>Lowest ≥50%</td>'+heights+'</tr>'
  }).catch(()=>{if(revision===rev)$('#skyport').innerHTML='<tr><td>Skyport</td><td colspan="'+rows.length+'">Cloud profile unavailable</td></tr>'})
 }
 function hourly(data){
@@ -257,7 +293,7 @@ function overview(rev){
  load('weather').then(d=>{
   if(revision!==rev)return
   $('#main').innerHTML=isWeek?week(d):hourly(d)
-  stamp(d.at)
+  stamp(d.at,d.stale)
   if(!isWeek&&key==='sb')loadSkyport(rev,hoursForDay(d.rows,d.days[day].date,allHours))
   if(isWeek){bindSlider("weekDays");loadXC(rev)}
   if(!isWeek&&allHours){
@@ -266,7 +302,7 @@ function overview(rev){
   }
  }).catch(()=>{if(revision===rev){stamp();$('#main').innerHTML=titlebar('calendar',isWeek?'7-day forecast':'Hourly forecast')+failed('Weather data unavailable. '+external('https://forecast.weather.gov/MapClick.php?lat='+site.loc[0]+'&lon='+site.loc[1],'Check NWS'))}})
  if(!isWeek)return
- load('report').then(r=>{if(rev===revision){$('#report').innerHTML=showReport(r);if(location.hash==='#report')$('#report').scrollIntoView()}}).catch(()=>{if(rev===revision)$('#report').innerHTML=failed(external(afdPage,'Read the discussion at NWS'))})
+ load('report').then(r=>{if(rev===revision){$('#report').innerHTML=(r.stale?'<div class="hint">Saved discussion · '+dated(r.at)+'</div>':'')+showReport(r);if(location.hash==='#report')$('#report').scrollIntoView()}}).catch(()=>{if(rev===revision)$('#report').innerHTML=failed(external(afdPage,'Read the discussion at NWS'))})
  load('video').then(v=>{if(rev===revision)$('#video').innerHTML=showVideo(v)}).catch(()=>{if(rev===revision)$('#video').innerHTML='<div class="pad">'+frame('https://www.youtube-nocookie.com/embed/videoseries?list=UUxP03_yX4c3bls54jfCz-_w','California Weather Watch uploads')+'<div class="caption">'+external(sourceURL,'Latest uploads on YouTube')+'</div></div>'})
 }
 let altitude=1,modelView='Median'
@@ -291,8 +327,10 @@ async function loadLiftProfiles(model,rev){
  const profiles=await Promise.all(regionalPoints(key).map(async id=>{
   const feet=extraLiftSites[id]?.feet??site.lift?.feet??site.feet
   const url=localLiftURL(id,parcelFields.filter(k=>!k.startsWith('wind_')),model)
-  if(!memo.has(url))memo.set(url,json(url).then(data=>parcelRows(data,feet)).catch(()=>{memo.delete(url);return null}))
-  return {feet,profile:await memo.get(url)}
+  const path='lift/'+id+'/'+model
+  const result=await cachedReading(path,()=>sharedWeather(path,d=>parcelRows(d,feet),
+   async()=>parcelRows(await json(url),feet))).catch(()=>null)
+  return {feet,profile:result?.value??null,stale:result?.stale,at:result?.at}
  }))
  if(rev!==revision)return
  liftProfiles[model]=profiles
@@ -415,7 +453,14 @@ function compareRows(){
  const missing=modelNames.filter(n=>forecasts[n]===null)
  $('#missing').innerHTML=missing.length?failed(missing.join(', ')+' unavailable.'):''
  const times=Object.values(forecasts).map(f=>f?.at).filter(valid)
- if(ready)stamp(times.length?Math.max(...times):null)
+ const older=modelNames.filter(n=>forecasts[n]?.stale)
+ const profiles=Object.values(liftProfiles).flat().filter(p=>p.stale)
+ if(older.length||profiles.length){
+  const labels=[...older,...(profiles.length?['lift profiles']:[])]
+  const earliest=Math.min(...profiles.map(p=>p.at),...older.map(n=>forecasts[n].at))
+  $('#missing').innerHTML+='<div class="hint">Cached '+labels.join(', ')+' · oldest fetched '+dated(earliest,true)+'</div>'
+ }
+ if(ready)stamp(times.length?Math.min(...times):null,older.length>0)
 }
 function models(rev){
  forecasts={}

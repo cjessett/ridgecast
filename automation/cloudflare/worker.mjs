@@ -1,3 +1,4 @@
+import {forecastSource,cachedForecast} from './weather-cache.mjs'
 const blocked=new Set(['JP','KR','ID','CU','IR','KP','UA','RU','XX','ZZ','EU','AP','T1'])
 const headers={'Access-Control-Allow-Origin':'https://cjessett.github.io','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
 const reply=(status,value={})=>Response.json(value,{status,headers})
@@ -51,12 +52,18 @@ async function publish(req,env,now,xc=false){
  return reply(200,{init:data.forecast.init})
 }
 export default {
- async fetch(req,env){
+ async fetch(req,env,ctx){
   try{
    const {pathname,search}=new URL(req.url)
    if(search)return reply(404)
    const ip=req.headers.get('CF-Connecting-IP')
    if(!ip)return reply(403)
+   if(req.method==='GET'&&pathname.startsWith('/weather/')){
+    const source=forecastSource(pathname)
+    if(!source)return reply(404)
+    if(!(await env.WEATHER_LIMIT.limit({key:ip})).success)return reply(429)
+    return await cachedForecast(req,source,ctx)
+   }
    if(!(await env.LIMIT.limit({key:ip})).success)return reply(429)
    if(pathname==='/publish-xc'&&req.method==='POST')return await publish(req,env,Date.now(),true)
    if(pathname==='/publish'&&req.method==='POST')return await publish(req,env,Date.now())
