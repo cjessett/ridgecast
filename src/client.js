@@ -181,7 +181,7 @@ function xcRows(dates,span){
  const days=dates.map(d=>fresh?xcFeed.days?.[d]:null)
  const pct=n=>Number.isInteger(n)&&n>=0&&n<=100?'<strong class="'+(n>=90?'xc-high':'')+'">'+n+'<small>'+([11,12,13].includes(n%100)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'))+'</small></strong>':'—'
  const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
- const row=(label,show)=>'<tr class="xc-row"><th scope="row">'+label+'</th>'+days.map(r=>'<td colspan="'+span+'">'+(r?show(r):'—')+'</td>').join('')+'</tr>'
+ const row=(label,show)=>'<tr class="xc-row"><th scope="row">'+label+'</th>'+days.map((r,i)=>'<td '+(r&&label==="XC rating"?'data-xc-lead="'+i+'" ':"")+'colspan="'+span+'">'+(r?show(r):'—')+'</td>').join('')+'</tr>'
  const header=`<tr class="xc-band"><th colspan="${1+dates.length*span}"><div class="xc-title">XC potential · WN3 · Experimental<button popovertarget="xc-help" aria-label="How to read XC potential">${icon('info',18)}</button></div></th></tr>`
  const best=r=>r.triangle100>r.free100?'Triangle':r.free100>r.triangle100?'Free flight':
   r.route==='triangle'?'Triangle':r.route==='free'?'Free flight':'—'
@@ -200,7 +200,7 @@ function week(data){
  const controls=`<div><span class="muted">Winds at</span><select class="pill" aria-label="Daily wind time" id="hour">${[8,9,10,11,12,13,14,15,16,17,18].map(h=>`<option value="${h}" ${h===hour?'selected':''}>${clock(h)}</option>`).join('')}</select>${arrows("weekDays")}</div>`
  const header=days.map((d,i)=>{
   const [image,desc]=wx(daytimeCode(d,data.rows))
-  return `<th><button data-detail="${i}" title="View hourly forecast">${'<strong>'+(d.date===dateKey()?'Today':new Date(d.date+'T12:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:zone}))+'</strong>'}<small>${new Date(d.date+'T12:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:zone})}</small>${image}<small>${desc}</small></button></th>`
+  return `<th><button data-lead="${i}" data-detail="${i}" title="View hourly forecast">${'<strong>'+(d.date===dateKey()?'Today':new Date(d.date+'T12:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:zone}))+'</strong>'}<small>${new Date(d.date+'T12:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:zone})}</small>${image}<small>${desc}</small></button></th>`
  }).join('')
  return titlebar('calendar','7-day forecast',controls)+`<div class="scroll day-scroll" id="weekDays" tabindex="0" role="region" aria-label="Daily forecast"><table class="week" aria-label="Seven-day forecast including winds in ${unit}"><tbody><tr><th>Conditions</th>${header}</tr>${row(site.town.name+'<br>High / Low',d=>`<span class="temp">${num(d.townHi,'°')}<span class="lo">${num(d.townLo,'°')}</span></span>`)}${row('Rain chance',d=>`<span class="rain">${icon('rain',15)}${num(d.rain,'%')}</span>`)}${labels.map((name,j)=>row(name,(_,i)=>wind(times[i]?.winds[j]))).join('')}</tbody>${xcRows(days.map(d=>d.date),1)}</table></div>`+legend()
 }
@@ -402,7 +402,7 @@ function compareRows(){
   const days=forecastDates.map((date,i)=>{
    const day=new Date(date+'T12:00Z')
    const title=i===0?'Today':i===1?'Tomorrow':day.toLocaleDateString('en-US',{weekday:'long',timeZone:zone})+' '+day.getUTCDate()
-   return `<th colspan="3" scope="colgroup">${title}${i===0?'<i aria-hidden="true"></i>':''}</th>`
+   return `<th data-lead="${i}" colspan="3" scope="colgroup">${title}${i===0?'<i aria-hidden="true"></i>':''}</th>`
   }).join('')
   const hours=forecastDates.map(()=>periods.map(h=>'<th scope="col">'+clock(h)+'</th>').join('')).join('')
   const loader=pending?`<td class="forecast-pending" rowspan="${metrics.length}" colspan="${forecastDates.length*periods.length}"><div role="status">Loading ${isMedian?'forecast':n}…</div></td>`:''
@@ -504,16 +504,18 @@ function stations(data){
   return L.marker([s.lat,s.lon],{icon,stationId:s.id,title:s.alias?s.name+' · '+s.alias:s.name,alt:s.name,riseOnHover:true,zIndexOffset:main?2000:s.spot?1400:s.lapse?1000:0}).addTo(map).bindPopup(`<strong>${esc(s.name)}</strong> · ${esc(s.id)}${Object.hasOwn(extraTalkers,s.id)?' · '+ft(extraTalkers[s.id][3])+' MSL':''}<br>${valid(s.speed)?(s.speed<.5?'Calm':bearing(s.deg)+' '+speed(s.speed)+' '+unit):'Wind unavailable'} ${valid(s.gust)?'gusting '+speed(s.gust):''} · ${tempWithTime(s)}<br>${dated(s.at)||'Time unavailable'}<br>${esc(s.source)}${s.spot?'<br>'+external('https://windalert.com/spot/'+s.spot,'WindAlert · '+s.alias):''}`)
  })
 }
-function cameraPanel(id,scroll=false){
+function cameraPanel(id,scroll=false,automatic=false){
  const c=camData.find(c=>c.id===id)||camData.find(c=>c.name==='TV Hill 1')||camData[0]
  if(!c)return
  currentCam=c.id
+ if(!automatic)window.ridgeMetrics?.send("camera_select",{camera:c.name})
  const panel=$('#cameras')
  const menu='<select id="camSelect" aria-label="Select camera" class="pill">'+camData.map(cam=>'<option value="'+esc(cam.id)+'" '+(cam.id===c.id?'selected':'')+'>'+esc(cam.name)+'</option>').join('')+'</select>'
  const beside=camData.filter(x=>x.id!==c.id&&Math.hypot(x.lat-c.lat,x.lon-c.lon)<.001)
  panel.innerHTML=`<div class="bar">${menu}<div class="group">${beside.map(v=>'<button class="pill" data-camera="'+esc(v.id)+'">'+esc(v.name)+'</button>').join('')}<small>${(staticSite?'Camera metadata '+dated(c.at):dated(c.at))||'Frame time unavailable'}</small></div></div>
  <a href="${esc(c.url)}" target="_blank" rel="noopener" class="photo"><img alt="${esc(c.name)} · latest camera frame" src="${esc(c.url)}?v=${staticSite?Math.floor(Date.now()/60000):Number(c.at)||Math.floor(Date.now()/60000)}"></a>`
  const img=panel.querySelector('img')
+ img.onload=()=>{img.dataset.cameraView=c.name}
  img.onerror=()=>{img.onerror=()=>{panel.querySelector('.photo').textContent='Frame unavailable · Open camera image'};img.src=c.url}
  for(const pin of camMarkers)pin.getElement()?.classList.toggle('selected',pin.camId===currentCam)
  if(scroll)$('#camPanel').scrollIntoView({behavior:'smooth',block:'start'})
@@ -532,7 +534,7 @@ function camerasOnMap(data){
    pin.on('click',()=>cameraPanel(c.id,true))
    camMarkers.push(pin)
  }
- cameraPanel(currentCam)
+ cameraPanel(currentCam,false,true)
 }
 async function live(rev){
  $('#view').innerHTML=`<section class="panel">${titlebar('live','Wind stations',`<div class="links">${external('https://sb-live-lapse.com/','SB Live Lapse')}${external('https://windalert.com/search','WindAlert map')}</div>`)}
@@ -549,6 +551,21 @@ async function live(rev){
   map=L.map('map',{scrollWheelZoom:true,touchZoom:true,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:100}).setView(site.loc,12)
   const updateScale=()=>map.getContainer().classList.toggle('wide-area',map.getZoom()<10.75)
   map.on('zoomend',updateScale)
+  map.on('popupopen',e=>{
+   const station=e.popup._source?.options
+   if(station?.stationId)window.ridgeMetrics?.send('station_view',{station_id:station.stationId,station:station.title})
+  })
+  let movement
+  map.on('moveend',()=>{
+   const instance=map
+   clearTimeout(movement)
+   movement=setTimeout(()=>{
+    if(map!==instance||!window.ridgeMetrics)return
+    const center=map.getCenter()
+    const nearest=Object.entries(SITES).map(([name,s])=>[name,map.distance(center,s.loc)]).sort((a,b)=>a[1]-b[1])[0]
+    window.ridgeMetrics.send('map_explore',{area:nearest[1]<25000?nearest[0]:'other',zoom:Math.round(map.getZoom())})
+   },850)
+  })
   updateScale()
   const tiles=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>, SRTM · <a href="https://opentopomap.org">OpenTopoMap</a> (CC BY-SA)'}).addTo(map)
   tiles.on('tileerror',event=>{
@@ -863,6 +880,7 @@ function render(){
  tab=location.hash.slice(1).toLowerCase()
  if(tab==='heatmap')tab='flights'
  if(!['hourly','live','forecast','flights'].includes(tab))tab=tab==='models'?'forecast':'overview'
+ window.ridgeMetrics?.route(tab)
  $('nav').innerHTML=tabs.map(n=>`<a href="#${n.toLowerCase()}" ${tab===n.toLowerCase()?'class="active" aria-current="page"':''}>${icon(n.toLowerCase())}${n}</a>`).join('')
  $('#choices').innerHTML=Object.entries(SITES).map(([id,s])=>`<a href="?site=${id}${previewHeight>=220&&previewHeight<=900?'&amp;header='+previewHeight:''}#${tab}" class="${key===id?'active':''}">${s.name}<small>${s.peak} · ${ft(s.feet)}</small></a>`).join('')
  $('#units').textContent=unit
@@ -928,7 +946,11 @@ document.addEventListener('click',e=>{
   heatMonth=select.value
   paintHeat()
  }
- if(b.dataset.history)selectHistory(shiftFlightDate(archiveDate,Number(b.dataset.history)))
+ if(b.dataset.history){
+  const date=shiftFlightDate(archiveDate,Number(b.dataset.history))
+  window.ridgeMetrics?.send('flight_date',{date,via:'arrow'})
+  selectHistory(date)
+ }
  if(b.dataset.period){flightRange=b.dataset.period;showFlights()}
  if(b.dataset.flightday){flightDate=b.dataset.flightday;showFlights();$('.days .active')?.scrollIntoView({block:'nearest',inline:'nearest'})}
  if(b.dataset.step)slide(b)
@@ -955,7 +977,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#choices').hidd
 document.addEventListener('change',e=>{
  if(e.target.id==='heatMetric'){heatMetric=e.target.value;paintHeat()}
  if(e.target.id==='heatMonth'){heatMonth=e.target.value;paintHeat()}
- if(e.target.id==='historyDate')selectHistory(e.target.value)
+ if(e.target.id==='historyDate'){window.ridgeMetrics?.send('flight_date',{date:e.target.value,via:'picker'});selectHistory(e.target.value)}
  if(e.target.id==='launchFilter'){launchFilter=e.target.value;showFlights()}
  if(e.target.id==='camSelect')cameraPanel(e.target.value)
  if(e.target.id==='showFoothills'){
