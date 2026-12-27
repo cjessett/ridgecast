@@ -1,4 +1,4 @@
-// Loaded only on the configured Pages site. Do not persist visitor identity across page loads.
+// Persist a pseudonymous browser ID on Ridgecast Pages across visits.
 ;(() => {
  const {token,region}=document.currentScript.dataset
  if(location.hostname!=='cjessett.github.io'||!location.pathname.startsWith('/ridgecast/')||
@@ -46,9 +46,9 @@
     }
     return event
    }
-   ph.init(token,{api_host:'https://'+region+'.i.posthog.com',persistence:'memory',disable_persistence:true,
+   ph.init(token,{api_host:'https://'+region+'.i.posthog.com',persistence:'localStorage+cookie',disable_persistence:false,cross_subdomain_cookie:false,
     autocapture:false,capture_pageview:false,capture_pageleave:false,disable_session_recording:true,
-    capture_heatmaps:true,person_profiles:'never',disable_surveys:true,disable_external_dependency_loading:true,
+    capture_heatmaps:true,person_profiles:'identified_only',disable_surveys:true,disable_external_dependency_loading:true,
     advanced_disable_flags:true,save_referrer:false,save_campaign_params:false,before_send:sanitize})
    ready=true
    for(const [name,props] of queue)send(name,props)
