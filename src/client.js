@@ -549,6 +549,35 @@ function stations(data){
   return L.marker([s.lat,s.lon],{icon,stationId:s.id,title:s.alias?s.name+' · '+s.alias:s.name,alt:s.name,riseOnHover:true,zIndexOffset:main?2000:s.spot?1400:s.lapse?1000:0}).addTo(map).bindPopup(`<strong>${esc(s.name)}</strong> · ${esc(s.id)}${Object.hasOwn(extraTalkers,s.id)?' · '+ft(extraTalkers[s.id][3])+' MSL':''}<br>${valid(s.speed)?(s.speed<.5?'Calm':bearing(s.deg)+' '+speed(s.speed)+' '+unit):'Wind unavailable'} ${valid(s.gust)?'gusting '+speed(s.gust):''} · ${tempWithTime(s)}<br>${dated(s.at)||'Time unavailable'}<br>${esc(s.source)}${s.spot?'<br>'+external('https://windalert.com/spot/'+s.spot,'WindAlert · '+s.alias):''}`)
  })
 }
+function loadCameraFrame(panel,primary,backup){
+ const photo=panel.querySelector('.photo'),img=photo.querySelector('img')
+ const status=panel.querySelector('[role=status]')
+ function show(cam){
+  photo.href=cam.url
+  img.alt=cam.name+' · latest camera frame'
+  img.onload=()=>{img.dataset.cameraView=cam.name}
+  img.onerror=()=>{
+   if(!photo.isConnected)return
+   img.onerror=()=>{
+    if(!photo.isConnected)return
+    img.onerror=null
+    if(cam===primary&&backup){
+     status.innerHTML='TV Hill 1 snapshot unavailable · '+external(cameraConsole,'Open TV Hill 1 on ALERTCalifornia')+'<br><strong>Showing TV Hill 2 instead</strong>'
+     panel.querySelector('small').textContent=backup.at?'TV Hill 2 metadata '+dated(backup.at):''
+     show(backup)
+    }else if(primary.name==='TV Hill 1'){
+     status.textContent=''
+     panel.querySelector('small').textContent=''
+     photo.href=cameraConsole
+     photo.textContent='Snapshot unavailable · Open TV Hill 1 on ALERTCalifornia'
+    }else photo.textContent='Frame unavailable · Open camera image'
+   }
+   img.src=cam.url
+  }
+  img.src=cam.url+'?v='+((!staticSite&&Number(cam.at))||Math.floor(Date.now()/60000))
+ }
+ show(primary)
+}
 function cameraPanel(id,scroll=false,automatic=false){
  const c=camData.find(c=>c.id===id)||camData.find(c=>c.name==='TV Hill 1')||camData[0]
  if(!c)return
@@ -558,10 +587,9 @@ function cameraPanel(id,scroll=false,automatic=false){
  const menu='<select id="camSelect" aria-label="Select camera" class="pill">'+camData.map(cam=>'<option value="'+esc(cam.id)+'" '+(cam.id===c.id?'selected':'')+'>'+esc(cam.name)+'</option>').join('')+'</select>'
  const beside=camData.filter(x=>x.id!==c.id&&Math.hypot(x.lat-c.lat,x.lon-c.lon)<.001)
  panel.innerHTML=`<div class="bar">${menu}<div class="group">${beside.map(v=>'<button class="pill" data-camera="'+esc(v.id)+'">'+esc(v.name)+'</button>').join('')}<small>${(staticSite?'Camera metadata '+dated(c.at):dated(c.at))||'Frame time unavailable'}</small></div></div>
- <a href="${esc(c.url)}" target="_blank" rel="noopener" class="photo"><img alt="${esc(c.name)} · latest camera frame" src="${esc(c.url)}?v=${staticSite?Math.floor(Date.now()/60000):Number(c.at)||Math.floor(Date.now()/60000)}"></a>`
- const img=panel.querySelector('img')
- img.onload=()=>{img.dataset.cameraView=c.name}
- img.onerror=()=>{img.onerror=()=>{panel.querySelector('.photo').textContent='Frame unavailable · Open camera image'};img.src=c.url}
+ <div role="status"></div><a href="${esc(c.url)}" target="_blank" rel="noopener" class="photo"><img></a>`
+ const backup=c.name==='TV Hill 1'?camData.find(v=>v.name==='TV Hill 2'):null
+ loadCameraFrame(panel,c,backup)
  for(const pin of camMarkers)pin.getElement()?.classList.toggle('selected',pin.camId===currentCam)
  if(scroll)$('#camPanel').scrollIntoView({behavior:'smooth',block:'start'})
 }
