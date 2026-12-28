@@ -485,3 +485,7 @@ button.heat-tile:hover,button.heat-tile:focus-visible{outline:2px solid #fff;out
 .xc-help-head button{font-size:1.4rem;line-height:1}
 #xc-help p{margin:0 0 .75em}
 #xc-help p:last-child{margin:0}
+
+#cameras>[role=status]:not(:empty){margin:0 22px 18px;line-height:1.55;color:var(--soft)}
+#cameras>[role=status] strong{display:inline-block;margin-top:5px;color:var(--text)}
+@media(max-width:640px){#cameras>[role=status]:not(:empty){margin:0 13px 15px}}
