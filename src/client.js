@@ -563,7 +563,7 @@ function loadCameraFrame(panel,primary,backup){
     img.onerror=null
     if(cam===primary&&backup){
      status.innerHTML='TV Hill 1 snapshot unavailable · '+external(cameraConsole,'Open TV Hill 1 on ALERTCalifornia')+'<br><strong>Showing TV Hill 2 instead</strong>'
-     panel.querySelector('small').textContent=backup.at?'TV Hill 2 metadata '+dated(backup.at):''
+     panel.querySelector('small').innerHTML=backup.at?'TV Hill 2 metadata '+dated(backup.at):''
      show(backup)
     }else if(primary.name==='TV Hill 1'){
      status.textContent=''
