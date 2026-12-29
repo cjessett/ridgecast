@@ -1,5 +1,7 @@
 # Scheduled WeatherNext 3
 
+[Architecture diagram and API reference](../docs/architecture.md) · [How automatic updates work](../docs/architecture.md#how-automatic-updates-work)
+
 One private Google Cloud Run job updates a single forecast for all three sites. GitHub Pages never receives the export. Use this only for your approved private use under [Google’s terms](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf).
 
 ## Santa Barbara XC feed
