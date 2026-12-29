@@ -18,7 +18,7 @@ function xcFields(r,date,init){
  if(!r||typeof r!=='object'||Array.isArray(r))return false
  const {hybrid,hrrrLaunch,...base}=r
  const lead=(Date.parse(date)-Date.parse(new Date(init).toISOString().slice(0,10)))/86400000
- if(hybrid!==undefined&&(lead!==0||!Number.isInteger(hybrid)||hybrid<0||hybrid>100))return false
+ if(hybrid!==undefined&&(lead>1||!Number.isInteger(hybrid)||hybrid<0||hybrid>100))return false
  if(hrrrLaunch!==undefined&&(lead>1||!Number.isInteger(hrrrLaunch)||hrrrLaunch<0||hrrrLaunch>=1440))return false
  return exact(base,'free100|launch|route|triangle100')||
   (exact(base,'downwind|free100|launch|route|triangle100')&&['E','W'].includes(base.downwind))
