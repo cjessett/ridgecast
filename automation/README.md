@@ -164,3 +164,11 @@ The script commits only the client URL and attribution change, pushes it to main
 If deployment succeeded but feed sync or Pages timed out, run `bash automation/cloudflare/migrate.sh --finish` from the updated clean main checkout. A failed git push requires resolving the git error and pushing the pending client commit first. Until anonymous denial is verified, treat the Google endpoints as public. For later Worker-only changes run `npx --yes wrangler@4.176.2 deploy --config automation/cloudflare/wrangler.jsonc` using the existing secret.
 
 The public Worker checks Cloudflare country metadata before every read, including cache hits. Unknown and restricted locations fail closed. Per-IP throttling is 30 requests per minute per Cloudflare location and is approximate. KV reads have a 60-second cache and validated snapshots can be held in an isolate for 30 minutes. Both feeds share a key, expire 24 hours after model initialization and never proxy to Google on a miss. Public demand can exhaust Workers Free quotas. The scheduled job, storage, images and secrets can still incur Google charges.
+
+## Live wind and video
+
+Run `bash automation/cloudflare/deploy-weather.sh` from the Ridgecast root on a machine with Node 22+ and a browser for Wrangler login. This deploys the existing `ridgecast-worker` using its configured account, KV and rate limits. No new secrets, Google Cloud jobs or scheduled imports are required.
+
+The script checks the two live routes and the shared weather cache after deployment. Run `node automation/cloudflare/verify-live.mjs` to repeat only the station and video checks. It verifies browser access, generation times, at least one recent wind observation and a dated YouTube upload.
+
+The Pages client uses the previous service only on HTTP 404 during the rollout. Once the new paths are deployed, a source outage uses the existing snapshot and regional fallbacks. Keep the previous service available until verification passes and older open tabs have refreshed.

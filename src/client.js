@@ -68,11 +68,18 @@ async function json(url){
  if(!r.ok)throw Error('Unavailable')
  return r.json()
 }
+// During deployment only the old Worker returns 404 for these paths.
+async function liveResponse(path,ms){
+ const options={credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(ms)}
+ const response=await fetch('https://ridgecast-worker.cjessett.workers.dev/'+path,options)
+ if(response.status!==404)return response
+ return fetch('https://ridgecast-wind.adorableostrich32.chatgpt.site/'+path,options)
+}
 let lastVideo=null
 async function loadVideo(){
  const saved=await (staticSite?snapshotJSON('video.json?v='+Math.floor(Date.now()/120000)):json('/api/video')).catch(()=>null)
  const current=await dailyVideo([saved,lastVideo],async()=>{
-  const response=await fetch('https://ridgecast-wind.adorableostrich32.chatgpt.site/video.json',{signal:AbortSignal.timeout(8000)})
+  const response=await liveResponse('video.json',8000)
   if(!response.ok)throw Error('Video feed unavailable')
   return response.json()
  })
@@ -123,7 +130,7 @@ async function loadSnapshot(kind,model){
  if(kind==='wind'){
   const [saved,local,regional]=await Promise.all([
    snapshot.catch(()=>null),
-   fetch('https://ridgecast-wind.adorableostrich32.chatgpt.site/stations.json',{signal:AbortSignal.timeout(11000)})
+   liveResponse('stations.json',11000)
     .then(r=>r.ok?r.json():null).then(d=>Array.isArray(d?.stations)?d.stations:[]).catch(()=>[]),
    fetch(iemURL,{cache:'no-cache',signal:AbortSignal.timeout(6500)})
     .then(r=>r.json()).then(data=>iemReadings(data,site)).catch(()=>[])

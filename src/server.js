@@ -115,6 +115,17 @@ async function directTalker(id){
  const url='https://mesowest.utah.edu/cgi-bin/droman/meso_table_mesodyn.cgi?stn='+id+'&unit=1&time=GMT&past=0&order=1'
  return mesoObservation(id,await requestText(url,8500))
 }
+export async function liveStations(){
+ const [local,...direct]=await Promise.all([lapseStations().catch(()=>[]),...Object.keys(lapseLocations).map(id=>directTalker(id).catch(()=>null))])
+ const stations=mergeStations([local,direct.filter(Boolean)]).filter(s=>Object.hasOwn(lapseLocations,s.id))
+ for(const s of stations){
+  const link=talkers[s.id]
+  if(link)[s.spot,s.name,s.alias]=link
+  if(extraTalkers[s.id])s.elevationFt=extraTalkers[s.id][3]
+  s.lapse=true
+ }
+ return {stations,generatedAt:Date.now()}
+}
 async function observations(site,env){
  const [regional,local,direct]=await Promise.all([
    regionalStations(site,env).catch(()=>null),lapseStations().catch(()=>[]),

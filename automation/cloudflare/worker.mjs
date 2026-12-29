@@ -1,3 +1,4 @@
+import {liveFeed} from './live.mjs'
 import {forecastSource,cachedForecast} from './weather-cache.mjs'
 const blocked=new Set(['JP','KR','ID','CU','IR','KP','UA','RU','XX','ZZ','EU','AP','T1'])
 const headers={'Access-Control-Allow-Origin':'https://cjessett.github.io','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}
@@ -66,6 +67,12 @@ export default {
    if(search)return reply(404)
    const ip=req.headers.get('CF-Connecting-IP')
    if(!ip)return reply(403)
+   if(pathname==='/stations.json'||pathname==='/video.json'){
+    if(!['GET','HEAD'].includes(req.method))return reply(405)
+    if(!(await env.WEATHER_LIMIT.limit({key:ip})).success)return reply(429)
+    const response=await liveFeed(req,ctx)
+    return req.method==='HEAD'?new Response(null,{headers:response.headers}):response
+   }
    if(req.method==='GET'&&pathname.startsWith('/weather/')){
     const source=forecastSource(pathname)
     if(!source)return reply(404)

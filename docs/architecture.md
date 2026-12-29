@@ -24,7 +24,8 @@ flowchart TD
     Edge --> App
     KV --> App
     Data --> App
-    Live["Live station and video feeds, maps and images"] --> App
+    Live["Live stations and YouTube"] --> Edge
+    Maps["Map tiles, camera images and pilot tracking"] --> App
     Weather -.->|Direct fallback| App
     App -.-> PostHog["PostHog US"]
     Store --> Reports["WN3-PG Actions and GitHub issue"]
@@ -75,13 +76,15 @@ Schedules are configured targets. Provider delays, failed jobs and GitHub schedu
 
 ## Cloudflare API
 
-Base URL **[ridgecast-worker.cjessett.workers.dev](https://ridgecast-worker.cjessett.workers.dev)**. Paths are case-sensitive. Omit query strings. Public reads use GET and return JSON. The Worker sets browser CORS for `https://cjessett.github.io` and applies per-IP limits of 120 weather requests and 30 other requests per 60 seconds. Derived feeds also use geographic access checks.
+Base URL **[ridgecast-worker.cjessett.workers.dev](https://ridgecast-worker.cjessett.workers.dev)**. Paths are case-sensitive. Omit query strings. Public reads use GET and return JSON. The Worker sets browser CORS for `https://cjessett.github.io` and applies per-IP limits of 120 weather, wind and video requests combined and 30 other requests per 60 seconds. Derived feeds also use geographic access checks.
 
 | Method and path | Request and response |
 |---|---|
 | `GET /weather/forecast/{site}/{model}` | Hourly launch, town and optional lower-site forecasts. Best Match includes seven daily summaries. |
 | `GET /weather/lift/{point}/{model}` | Hourly atmospheric profiles for local lift calculations. Use a named model. Points include the three sites plus `ej` and `peak`. |
 | `GET /weather/skyport` | Seven-day Skyport profile used for the Santa Barbara cloud estimate. |
+| [GET /stations.json](https://ridgecast-worker.cjessett.workers.dev/stations.json) | Local public stations from SB Live Lapse and MesoWest. Returns `stations` and `generatedAt`. Each station has its own observation time, speed in mph and temperature in °F when available. |
+| [GET /video.json](https://ridgecast-worker.cjessett.workers.dev/video.json) | Latest California Weather Watch upload with `id`, `title`, `posted`, `uploads` and `generatedAt`. |
 | `GET /weather/report` | Latest Los Angeles/Oxnard forecast discussion, issuance and extracted messages. |
 | [GET /forecast.json](https://ridgecast-worker.cjessett.workers.dev/forecast.json) | Standard WeatherNext lift. Each site has up to 21 Pacific local time slots at 09, 12 and 15. |
 | [GET /parcel.json](https://ridgecast-worker.cjessett.workers.dev/parcel.json) | Alternative parcel calculation for comparisons, with the same shape as the standard feed. |
@@ -90,6 +93,8 @@ Base URL **[ridgecast-worker.cjessett.workers.dev](https://ridgecast-worker.cjes
 | `POST /publish-xc` | Private WN3-PG job writes the XC object to KV key `xc-v2`. Existing dates win when the same cycle is retried. |
 
 **Parameters.** Sites are `sb`, `ojai` and `pine`. Models are `blend` (Best Match), `HRRR`, `RRFS`, `ECMWF` and `GFS`. Median and All models are browser views. Try [Santa Barbara HRRR](https://ridgecast-worker.cjessett.workers.dev/weather/forecast/sb/HRRR).
+
+**Live feeds.** Both routes accept HEAD and cache successful responses for 90 seconds. Unavailable upstreams can return 503. GitHub snapshots remain available to the browser. See [deployment and verification](../automation/README.md#live-wind-and-video).
 
 **Weather cache.** The four weather routes return `{data, at}`, where `at` is the fetch time in Unix milliseconds. The `X-Ridgecast-Cache` header reports HIT, MISS or STALE. Refresh starts after 15 minutes, or 60 minutes for ECMWF and GFS. The edge can serve a cached response less than three hours old during refresh. Forecast cache keys rotate at Pacific midnight. The discussion uses a separate key.
 
@@ -105,7 +110,7 @@ Unless specified, reads use HTTPS GET. These are the endpoints used by the app a
 |---|---|
 | Open-Meteo `api.open-meteo.com/v1/forecast` | Worker or browser. Coordinates, elevation, hourly fields, timezone, forecast days and model come from [weather.js](../src/weather.js). Provider IDs are `best_match`, `ncep_hrrr_conus`, `ncep_rrfs_conus`, `ecmwf_ifs025` and `ncep_gfs_global`. |
 | NWS `api.weather.gov/products/types/AFD/locations/LOX` then `/products/{id}` | Worker and browser retrieve the latest discussion. The snapshot job first tries Iowa Environmental Mesonet (IEM) `mesonet.agron.iastate.edu/cgi-bin/afos/retrieve.py?pil=AFDLOX&fmt=text&limit=1`, then NWS JSON and finally `forecast.weather.gov/product.php` for AFDLOX HTML. |
-| Ridgecast Wind `ridgecast-wind.adorableostrich32.chatgpt.site/stations.json` and `/video.json` | Browser supplements station snapshots and checks for newer California Weather Watch uploads. This service is separate from the Cloudflare weather Worker. |
+| Ridgecast Wind `ridgecast-worker.cjessett.workers.dev/stations.json` and `/video.json` | Browser supplements station snapshots and checks for newer California Weather Watch uploads. These routes share the weather Worker and its public weather rate limit. |
 | IEM `mesonet.agron.iastate.edu/api/1/currents.json?wfo=LOX&minutes=180` | Browser and snapshot job read regional observations. |
 | NOAA MADIS `madis-data.ncep.noaa.gov/madisPublic/cgi-bin/madisXmlPublicDir` | [Station collector](../scripts/madis.py) reads XML for local stations. |
 | `sb-live-lapse.com/station_state.json` and `mesowest.utah.edu/cgi-bin/droman/meso_table_mesodyn.cgi` | [Observation adapters](../src/server.js) read local stations and station-specific MesoWest tables. |

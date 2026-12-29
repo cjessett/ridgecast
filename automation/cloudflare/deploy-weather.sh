@@ -5,11 +5,12 @@ cd "$(dirname "$0")/../.."
 node -e 'if(Number(process.versions.node.split(".")[0])<22)throw Error("Use Node.js 22 or newer")'
 cfg=automation/cloudflare/wrangler.jsonc
 wrangler=(npx --yes wrangler@4.177.0)
-node --test test/cloudflare.test.js test/weather-cache.test.js
+node --test test/cloudflare.test.js test/weather-cache.test.js test/live-worker.test.js
 if ! "${wrangler[@]}" whoami --config "$cfg" 2>&1 | grep -F 'e5dae00d807468b9ce96b5e74cca0b74' >/dev/null; then
   "${wrangler[@]}" login
 fi
 "${wrangler[@]}" deploy --keep-vars --config "$cfg"
+node automation/cloudflare/verify-live.mjs
 node --input-type=module <<'JS'
 import {setTimeout as wait} from 'node:timers/promises'
 const url='https://ridgecast-worker.cjessett.workers.dev/weather/forecast/sb/blend'
