@@ -430,6 +430,8 @@ function compareRows(){
  const ready=modelNames.every(n=>n in forecasts)
  const metrics=[['speed','Speed',unit],['direction','Direction',''],['gust','Gust', 'surface'],['townTemp',site.town.name,'temp °F'],['temp','Launch','temp °F']]
  const groups=modelView==='All models'?['Median',...modelNames]:[modelView]
+ // Replacing the day headers can reset horizontal scroll snapping.
+ const slider=$('#forecastDays'),left=slider.scrollLeft
  $('#matrix').innerHTML=groups.map(n=>{
   const isMedian=n==='Median'
   const thermalRow=liftRows(isMedian?medianPoints:pointsByModel[n],n)
@@ -450,6 +452,7 @@ function compareRows(){
   }).join('')
   return `<tbody data-model-name="${n}"><tr class="date-strip"><th scope="rowgroup">${n}</th>${days}</tr><tr class="times"><th>Time · PT</th>${hours}</tr>${info}${thermalRow}</tbody>${showXC?xcRows(forecastDates,periods.length):''}${showWN?'<tbody>'+wnRows+'</tbody>':''}`
  }).join('')
+ if(left)slider.scrollTo({left,behavior:'instant'})
  const missing=modelNames.filter(n=>forecasts[n]===null)
  $('#missing').innerHTML=missing.length?failed(missing.join(', ')+' unavailable.'):''
  const times=Object.values(forecasts).map(f=>f?.at).filter(valid)
