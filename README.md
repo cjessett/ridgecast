@@ -4,6 +4,20 @@ Paragliding weather for the Santa Barbara front range, Ojai and Pine Mountain. P
 
 Hourly opens at 8 AM through 6 PM Pacific with a full-day toggle. Forecast opens on model medians at 3,000 ft (5,000 ft for Pine). Each day shows 9 AM, noon and 3 PM. The wind altitude selector controls speed and direction. Gusts (10 m), temperatures (2 m) and estimated thermal tops always use the launch forecast. Use the arrows on Overview and Forecast to move by one day.
 
+## Santa Barbara XC potential
+
+During October–May the Overview and forecast tables show one experimental XC rating per date. Switching weather tabs does not retrain or change that rating. The 12 UTC forecast uses an equal blend of WeatherNext 3 and HRRR scores for the first two days when available.
+
+| Forecast | HRRR contribution |
+|---|---|
+| Today | 30 similar days with extra weight on winds and lapse rates along the route |
+| Tomorrow | 30 similar days using standard feature scaling |
+| Days 2–7 | WN3 alone |
+
+A 90th percentile score ranks in the top 10% of reference forecasts. It is not a 90% probability of flying 100 km. Poor is below 50, Marginal is 50–74, Good is 75–89 and Excellent starts at 90. WN3 estimates flight type and direction. A separate HRRR model estimates early launch time for the first two days, with WN3 as fallback. The time describes past pilot behavior and cannot establish safe launch conditions.
+
+[Forecast methodology](https://github.com/cjessett/WN3-PG/blob/work/sb-baseline/docs/how-it-works.md) · [Worker and feed operations](automation/README.md#santa-barbara-xc-feed) · [Weekly reports](https://github.com/cjessett/WN3-PG/issues/2)
+
 ## Run and check
 
 ```sh

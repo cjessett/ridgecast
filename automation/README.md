@@ -2,6 +2,14 @@
 
 One private Google Cloud Run job updates a single forecast for all three sites. GitHub Pages never receives the export. Use this only for your approved private use under [Google’s terms](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf).
 
+## Santa Barbara XC feed
+
+The separate WN3-PG job `wn3pg-daily` signs and sends XC summaries to `/publish-xc`. Ridgecast reads [xc.json](https://ridgecast-worker.cjessett.workers.dev/xc.json). The Worker accepts `hybrid` and `hrrrLaunch` only for D+0 and D+1. Both are optional integers. The client uses `hybrid` (0–100) for rating and percentile when present, otherwise the higher of `triangle100` and `free100`. The launch row uses `hrrrLaunch` (minutes after midnight Pacific) or the first WN3 launch estimate. Route ranks still determine flight type.
+
+The 12 UTC configuration selects Route 30 today and Standard 30 tomorrow. A hybrid field by itself does not identify the model. Use the [WN3-PG runbook](https://github.com/cjessett/WN3-PG/blob/work/sb-baseline/docs/retraining-runbook.md#confirm-actual-selection) to confirm selection and inspect rollback. Publishing GitHub Pages does not update the Worker or Cloud Run jobs.
+
+If the XC endpoint returns 503, check for a recent successful publication. The Worker requires a valid feed less than 30 hours old. If the forecast and parcel endpoints also fail, inspect both Cloud Run jobs for WeatherNext reader errors. For `invalid_grant`, follow the personal account steps below to renew the existing grant, then rerun both jobs. Never paste credentials into logs or issues.
+
 ## Personal account setup
 
 Use this route if your personal Google account already has WeatherNext access. Skip steps 1 and 2 below. Cloud Run still has a worker identity for writing the private result. It uses your OAuth grant only for reading the source. The scope permits reading **all** Cloud Storage data available to your account. Use a dedicated project where you trust everyone able to access the secret, deploy code or impersonate the worker. Never send the JSON files, authorization code or token to anyone.
