@@ -171,4 +171,4 @@ Run `bash automation/cloudflare/deploy-weather.sh` from the Ridgecast root on a 
 
 The script checks the two live routes and the shared weather cache after deployment. Run `node automation/cloudflare/verify-live.mjs` to repeat only the station and video checks. It verifies browser access, generation times, at least one recent wind observation and a dated YouTube upload.
 
-The Pages client uses the previous service only on HTTP 404 during the rollout. Once the new paths are deployed, a source outage uses the existing snapshot and regional fallbacks. Keep the previous service available until verification passes and older open tabs have refreshed.
+The Pages client requests both feeds directly from the Ridgecast Worker. If a source is unavailable, the browser retains the GitHub snapshots and regional wind fallbacks.

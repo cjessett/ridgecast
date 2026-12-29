@@ -68,12 +68,9 @@ async function json(url){
  if(!r.ok)throw Error('Unavailable')
  return r.json()
 }
-// During deployment only the old Worker returns 404 for these paths.
-async function liveResponse(path,ms){
+function liveResponse(path,ms){
  const options={credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(ms)}
- const response=await fetch('https://ridgecast-worker.cjessett.workers.dev/'+path,options)
- if(response.status!==404)return response
- return fetch('https://ridgecast-wind.adorableostrich32.chatgpt.site/'+path,options)
+ return fetch('https://ridgecast-worker.cjessett.workers.dev/'+path,options)
 }
 let lastVideo=null
 async function loadVideo(){
