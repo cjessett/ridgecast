@@ -90,3 +90,14 @@ test('XC accepts only east or west for the optional downwind estimate',async()=>
  value.downwind='N'
  assert.equal((await post()).status,422)
 })
+test('HRRR fields have restricted leads and ranges',async()=>{
+ const {send}=fixture()
+ const init=Date.now()-3600000
+ const post=(lead,extra)=>send('/publish-xc','US',JSON.stringify({init,days:{
+  [new Date(init+lead*86400000).toISOString().slice(0,10)]:{triangle100:90,free100:88,route:'mixed',launch:null,...extra}
+ }}))
+ assert.equal((await post(0,{hybrid:75,hrrrLaunch:610})).status,200)
+ assert.equal((await post(1,{hrrrLaunch:640})).status,200)
+ for(const [lead,extra] of [[1,{hybrid:75}],[2,{hrrrLaunch:640}],[0,{hybrid:101}],[0,{hrrrLaunch:-1}],[0,{hybrid:50,raw:1}]])
+  assert.equal((await post(lead,extra)).status,422)
+})

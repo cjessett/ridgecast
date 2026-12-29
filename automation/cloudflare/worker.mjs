@@ -14,13 +14,21 @@ export function allowed(bundle,now){
   Object.values(feed.sites).every(rows=>Array.isArray(rows)&&rows.length>0&&rows.length<=21&&
    rows.every(r=>exact(r,'strength|time|tol')&&typeof r.time==='string'&&/^\d{4}-\d\d-\d\dT(09|12|15):00$/.test(r.time)&&number(r.tol,50000)&&number(r.strength,100))))
 }
+function xcFields(r,date,init){
+ if(!r||typeof r!=='object'||Array.isArray(r))return false
+ const {hybrid,hrrrLaunch,...base}=r
+ const lead=(Date.parse(date)-Date.parse(new Date(init).toISOString().slice(0,10)))/86400000
+ if(hybrid!==undefined&&(lead!==0||!Number.isInteger(hybrid)||hybrid<0||hybrid>100))return false
+ if(hrrrLaunch!==undefined&&(lead>1||!Number.isInteger(hrrrLaunch)||hrrrLaunch<0||hrrrLaunch>=1440))return false
+ return exact(base,'free100|launch|route|triangle100')||
+  (exact(base,'downwind|free100|launch|route|triangle100')&&['E','W'].includes(base.downwind))
+}
 function allowedXC(data,now){
  if(!exact(data,'days|init')||!Number.isSafeInteger(data.init)||data.init>now||now-data.init>=108000000||!data.days||Array.isArray(data.days)||typeof data.days!=='object')return false
  const rows=Object.entries(data.days)
  return rows.length>0&&rows.length<=8&&rows.every(([date,r])=>
   [0,1,2,3,4,5,6,7].some(o=>new Date(data.init+o*86400000).toISOString().slice(0,10)===date)&&
-  (exact(r,'free100|launch|route|triangle100')||
-   (exact(r,'downwind|free100|launch|route|triangle100')&&['E','W'].includes(r.downwind)))&&['mixed','triangle','free'].includes(r.route)&&
+  xcFields(r,date,data.init)&&['mixed','triangle','free'].includes(r.route)&&
   [r.triangle100,r.free100].every(n=>Number.isInteger(n)&&n>=0&&n<=100)&&
   (r.launch===null||Array.isArray(r.launch)&&r.launch.length===2&&r.launch[0]<r.launch[1]&&
    r.launch.every(n=>Number.isInteger(n)&&n>=0&&n<1440)))
