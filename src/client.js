@@ -225,7 +225,7 @@ function xcRows(dates,span){
  let rows=row('XC rating',r=>['Poor','Marginal','Good','Excellent'][[50,75,90].filter(v=>(r.hybrid??Math.max(r.triangle100,r.free100))>=v).length])+
   row('Percentile',r=>pct((r.hybrid??Math.max(r.triangle100,r.free100))))
  if(span>1)rows+=row('Best type',type)+
-  row('Earliest<br>launch · PT',r=>Number.isInteger(r.hrrrLaunch)?time(r.hrrrLaunch)+' <small>HRRR</small>':Array.isArray(r.launch)&&r.launch.length===2&&r.launch.every(n=>Number.isInteger(n)&&n>=0&&n<1440)?time(r.launch[0]):'—')
+  row('Earliest<br>launch · PT',r=>Number.isInteger(r.hrrrLaunch)?time(r.hrrrLaunch):Array.isArray(r.launch)&&r.launch.length===2&&r.launch.every(n=>Number.isInteger(n)&&n>=0&&n<1440)?time(r.launch[0]):'—')
  return '<tbody id="xcDays" data-span="'+span+'" data-dates="'+dates.join(',')+'">'+(days.some(Boolean)?header+rows:'')+'</tbody>'
 }
 
@@ -975,7 +975,7 @@ document.body.insertAdjacentHTML('beforeend',`<div id="xc-help" popover role="di
  <p><b>XC rating</b> describes potential for cross-country flying. Below the 50th percentile is Poor, 50th–74th is Marginal, 75th–89th is Good, and 90th or higher is Excellent. The rating does not assess launch safety.</p>
  <p><b>Percentile</b> compares the score with past Santa Barbara forecasts. When the header shows WN3 + HRRR, today’s rating averages the two models’ XC scores and ranks that average against 380 historical forecasts. Other days use the higher WN3 flight type percentile. A 90th percentile day ranks in the top 10%. It does not mean a 90% chance of flying 100 km.</p>
  <p><b>Best type</b> shows which flight type ranks higher for the day. Triangle includes out-and-returns, free triangles and FAI triangles. Free flight means one-way. E or W is the estimated downwind direction along the ridge. It appears only when at least 65% of ensemble members agree at 925 and 850 hPa at 11, 12 and 15 Pacific. If ranks tie, the top flights on similar days break the tie when there’s a clear preference.</p>
- <p><b>Earliest launch</b> is an early estimate in Pacific time. HRRR marks estimates of the 10th percentile of recorded takeoff times for today and tomorrow. Otherwise we use the early end of takeoff times on similar WN3 days. Pilots may have launched earlier or later. This time cannot tell you when lift starts or when it’s safe to launch.</p>
+ <p><b>Earliest launch</b> is an early estimate in Pacific time. It estimates the early end of recorded takeoff times on similar days. Pilots may have launched earlier or later. This time cannot tell you when lift starts or when it’s safe to launch.</p>
  <p><b>How it works</b> We compare WeatherNext 3 forecasts with October–May days in 2024–2026. We score conditions using how often similar days had a recorded flight worth at least 60 XC points. Where a dedicated model is unavailable, two adjacent models score the same day’s weather.</p>
  <p>A dash means the estimate is unavailable or there’s no clear preference. Check local conditions before flying.</p></div>`)
 $('#about').innerHTML=icon('info',20)
