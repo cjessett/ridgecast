@@ -85,6 +85,8 @@ def crawl(folder, limit, fetch, delay=1):
     folder.mkdir(parents=True, exist_ok=True)
     manifest = folder / "manifest.jsonl"
     done, keys, failed = {}, set(), {}
+    print(f"Loading {manifest.resolve()} | limit {limit}", flush=True)
+    total = limit
     if manifest.exists():
         for line in manifest.read_text().splitlines():
             row = json.loads(line)
@@ -95,6 +97,7 @@ def crawl(folder, limit, fetch, delay=1):
                 done[row["url"]] = row
                 if row["status"] == "candidate":
                     keys.add(row["key"])
+    print(f"Resuming with {len(done)} completed URLs, {len(keys)} candidates", flush=True)
     queue = deque([(ROOT, None)])
     seen = set()
     counts = Counter()
@@ -113,6 +116,7 @@ def crawl(folder, limit, fetch, delay=1):
                 queue.extend((u, url) for u in done[url].get("links", []) if allowed(u))
                 continue
             limit -= 1
+            print(f"[{total-limit}/{total}] {url}", flush=True)
             row = dict(url=url, parent=parent)
             try:
                 time.sleep(delay)
@@ -138,6 +142,10 @@ def crawl(folder, limit, fetch, delay=1):
                 row.update(status="error", reason=str(exc))
             print(json.dumps(row), file=out, flush=True)
             counts[row["status"]] += 1
+            detail = row.get("reason", row.get("day", ""))
+            if "links" in row:
+                detail = f"{len(row['links'])} links"
+            print(f"  {row['status']} {detail} | {len(keys)} unique candidates", flush=True)
     print(dict(counts), "unique candidates", len(keys))
     if not keys:
         raise SystemExit("No candidates yet. Check manifest.jsonl for errors or remaining links.")
@@ -148,6 +156,7 @@ if __name__ == "__main__":
     rules = {}
 
     def read(url):
+        print(f"  GET {url} (20s socket timeout)", flush=True)
         with opener.open(Request(url, headers={"User-Agent": BOT}), timeout=20) as response:
             data = response.read(10000001)
             if len(data) > 10000000:
@@ -168,7 +177,10 @@ if __name__ == "__main__":
         policy = rules[robot_url]
         if not policy.can_fetch(BOT, url):
             raise ValueError("robots exclusion")
-        time.sleep(policy.crawl_delay(BOT) or 0)
+        pause = policy.crawl_delay(BOT) or 0
+        if pause:
+            print(f"  Waiting {pause}s per robots.txt", flush=True)
+            time.sleep(pause)
         return read(url)
 
     crawl(Path(sys.argv[1] if len(sys.argv) > 1 else "../paraglide-review"),
